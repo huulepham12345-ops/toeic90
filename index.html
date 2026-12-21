@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f8ff"><meta name="description" content="Ứng dụng luyện TOEIC Listening & Reading trong 90 ngày">
+<link rel="manifest" href="manifest.webmanifest"><link rel="stylesheet" href="style.css">
+<title>TOEIC 90 • Học mỗi ngày</title>
+</head>
+<body>
+<header class="topbar"><div class="brand"><div class="logo">T</div><div><b>TOEIC 90</b><small>Hành trình chinh phục 800+</small></div></div><button class="icon-btn" id="installBtn" hidden>＋ Cài app</button></header>
+<main>
+<section class="hero"><div><span class="eyebrow">MỤC TIÊU CỦA BẠN</span><h1>90 ngày bứt phá<br><em>TOEIC 800+</em></h1><p>Học đều mỗi tối. Tiến bộ từng ngày.</p></div><div class="hero-mark">800<small>POINTS</small></div></section>
+<section class="stats"><article><strong id="doneCount">0/90</strong><span>Ngày hoàn thành</span></article><article><strong id="streak">0 🔥</strong><span>Chuỗi ngày học</span></article><article><strong id="percent">0%</strong><span>Tiến độ</span></article></section>
+<div class="progress-track"><div id="progressFill"></div></div>
+<nav class="tabs"><button class="tab active" data-tab="today">Hôm nay</button><button class="tab" data-tab="roadmap">Lộ trình 90 ngày</button><button class="tab" data-tab="vocab">Từ vựng</button><button class="tab" data-tab="stats">Thống kê</button></nav>
+<section id="todayView" class="view"></section><section id="roadmapView" class="view" hidden></section><section id="vocabView" class="view" hidden></section><section id="statsView" class="view" hidden></section>
+</main>
+<footer>Học 80 phút mỗi tối · Ôn lại sau 1, 3, 7 và 14 ngày</footer>
+<script src="app.js"></script>
+</body></html>
