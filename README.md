@@ -1,56 +1,106 @@
-# TOEIC 90 – Học mỗi ngày
+# TOEIC 90 – Học mỗi ngày, chinh phục 800+
 
-Ứng dụng web (PWA) tự học TOEIC Listening & Reading trong 90 ngày, chạy hoàn toàn trên trình duyệt, không cần máy chủ hay cơ sở dữ liệu.
+Ứng dụng web (PWA) tự học TOEIC Listening & Reading trong 90 ngày, thiết kế riêng cho người đi làm: mỗi tối 22:00 mở ra là thấy rõ **hôm nay học gì, làm gì, bao lâu, kết quả ra sao** — kèm luyện nói – viết tiếng Anh công sở thực tế.
 
-## Tính năng
+- 🌐 **Dùng ngay:** https://huulepham12345-ops.github.io/toeic90/
+- 🎯 **Mục tiêu:** từ 670 (L&R) lên **800+** trong 90 ngày (22/12/2026 → 21/03/2027)
+- ⏱️ **Nhịp học:** 22:00 – 23:20 mỗi tối (~80 phút), Chủ nhật thi thử + viết email
+- 📴 **Hoạt động offline:** cài vào màn hình chính, không cần mạng vẫn học được
 
-- Lộ trình 90 ngày chia 3 giai đoạn: Nền tảng – Tăng tốc – Luyện đề
-- Bài học mỗi ngày: từ vựng, luyện nghe (Web Speech API), ngữ pháp, đọc hiểu
-- Quiz trắc nghiệm Part 5 kèm giải thích đáp án
-- Flashcards từ vựng, đánh dấu từ đã học
-- Thống kê tiến độ, chuỗi ngày học, điểm quiz trung bình
-- Cài đặt như app trên điện thoại/máy tính (PWA), hoạt động offline
-- Dữ liệu tiến độ được lưu trong `localStorage` của trình duyệt
+---
 
-## Công nghệ
+## 1. Có gì trong app?
 
-HTML, CSS, JavaScript thuần – không phụ thuộc thư viện ngoài.
+| Khu vực | Nội dung |
+| --- | --- |
+| **Hôm nay** | Ngày hiện tại, vòng tiến độ, 3–5 nhiệm vụ cụ thể kèm thời lượng, đánh dấu xong tự động khi hoàn thành bài; hoàn thành đủ nhiệm vụ → ngày được ghi nhận 🎉 |
+| **Lộ trình** | Toàn bộ 90 ngày chia 4 giai đoạn – 13 tuần – 8 mốc thi thử (Ngày 27, 41, 55, 62, 69, 76, 83, 90); bấm vào từng ngày để xem nhiệm vụ |
+| **Luyện tập** | Part 2 (20 câu), Part 5 (80 câu), Part 6 (6 đoạn × 4 chỗ trống), Part 7 (10 bài đọc), hội thoại nghe theo tình huống, ngữ pháp 24 chuyên đề, quiz từ vựng, ôn sổ lỗi |
+| **Từ vựng** | 30 bộ × 10 từ/cụm từ = **300 từ TOEIC thiết yếu**, có nghĩa, ví dụ, phát âm; học bằng thẻ lật + ôn tập ngắt quãng **SRS 5 hộp** (1 → 3 → 7 → 14 → 30 ngày) |
+| **Nghe – Đọc theo ngày** | 16 bài nghe (hội thoại Part 3 + thông báo/độc thoại Part 4) và 16 bài đọc gắn với chủ đề từng ngày; có transcript, giải thích, từ khóa |
+| **Giao tiếp** | 24 tình huống công sở (họp, email, điện thoại, thương lượng, báo cáo…): cụm từ mẫu, câu hỏi gợi ý, câu trả lời mẫu, ghi âm 45–60 giây, checklist tự đánh giá |
+| **Luyện nói** | 24 tình huống nói + ghi âm ngay trên trình duyệt, nghe lại, checklist tiêu chí |
+| **Luyện viết** | 12 đề viết email/ghi chú thực tế (theo tuần), đếm từ, tự lưu nháp, bài mẫu |
+| **Thi thử** | Làm bài kiểm tra trong app (chẩn đoán 20 câu, mini test, milestone, final, mock 34 câu/35 phút) với đồng hồ, bảng câu hỏi, nộp bài, xem lại câu sai; nhập điểm L&R các đề full 120 phút để vẽ biểu đồ tiến bộ |
+| **Thống kê** | Chuỗi ngày học, thời gian học, điểm thi thử, độ chính xác theo Part, 12 huy hiệu thành tích, lịch sử luyện tập |
+| **Sổ lỗi** | Mọi câu sai tự động ghi lại kèm giải thích; đánh dấu “Đã nắm” hoặc ôn lại các câu chưa nắm |
+| **Thêm** | Tài nguyên học (sách/website/đề mẫu), phương pháp học từng Part, mẹo phòng thi, cài đặt mục tiêu – ngày thi – sao lưu dữ liệu |
 
-## Cấu trúc
+## 2. Lộ trình 90 ngày
 
-```
-index.html            Giao diện chính
-style.css             Giao diện
-app.js                Logic ứng dụng
-manifest.webmanifest  Cấu hình PWA
-sw.js                 Service Worker (cache offline)
-icon.svg              Biểu tượng ứng dụng
-```
+| Giai đoạn | Ngày | Trọng tâm | Mốc thi thử |
+| --- | --- | --- | --- |
+| 🌱 **Nền tảng vững chắc** | 1 – 27 | Từ vựng + ngữ pháp cốt lõi, làm quen Part 2–7, xây thói quen 80 phút mỗi tối | Ngày 27: ~720 |
+| 🚀 **Tăng tốc kỹ năng** | 28 – 55 | Nghe hiểu Part 3–4, đọc nhanh Part 5–7, chiến thuật từng Part | Ngày 41: ~750 · Ngày 55: ~770 |
+| 🎯 **Luyện đề & chiến thuật** | 56 – 83 | Thi thử cuối tuần, phân tích lỗi sai, tối ưu thời gian | Ngày 62: 780 · 69: 790 · 76: 800 · 83: 810 |
+| 🏁 **Về đích** | 84 – 90 | Tổng ôn, giữ phong độ, ngủ đủ, tự tin vào phòng thi | Ngày 90: tổng kết |
 
-## Chạy thử trên máy
+Mỗi ngày thường gồm: **Từ vựng (10 từ) → Ngữ pháp → Nghe → Đọc → Giao tiếp**; Chủ nhật nhẹ hơn với mini test + viết email. Ngày milestone/final có bài thi thử trong app.
 
-Mở trực tiếp `index.html` bằng trình duyệt, hoặc chạy một web server tĩnh bất kỳ:
+## 3. Cách học mỗi tối (22:00 – 23:20)
+
+1. Mở app → tab **Hôm nay** → bấm vào nhiệm vụ đầu tiên.
+2. Làm lần lượt từng nhiệm vụ; bài nào xong app tự đánh dấu ✅ (có thể tự tick tay ở nút tròn bên trái nhiệm vụ).
+3. Câu sai tự vào **Sổ lỗi** — cuối tuần vào ôn lại, đánh dấu “Đã nắm”.
+4. Đi làm có 10 phút rảnh: bật **Nghe thụ động** (đánh dấu ở nhiệm vụ cuối ngày) hoặc mở lại phần Nghe để nghe lại.
+5. Chủ nhật: làm đề full 120 phút (sách/đề mẫu ở mục **Tài nguyên**), nhập điểm L&R vào tab **Thi thử** để theo dõi đường tiến bộ.
+
+> Mẹo: không cần học bù dồn. Nếu lỡ một tối, tối sau chỉ cần vào **Lộ trình** → chọn ngày chưa xong gần nhất và làm tiếp — chuỗi ngày sẽ tính lại từ ngày hôm đó.
+
+## 4. Cài đặt như ứng dụng (PWA)
+
+- **Android (Chrome):** mở link → menu ⋮ → **Thêm vào màn hình chính / Cài đặt ứng dụng**. Hoặc bấm nút “Cài ứng dụng” trong tab **Thêm**.
+- **iPhone/iPad (Safari):** mở link → nút **Chia sẻ** → **Thêm vào MH chính**.
+- **Máy tính (Chrome/Edge):** bấm biểu tượng cài đặt trên thanh địa chỉ, hoặc menu → **Cài đặt TOEIC 90**.
+
+Sau khi cài, app chạy toàn màn hình như app thật và **dùng được khi không có mạng**: toàn bộ giao diện, dữ liệu bài học và tiến độ đã được lưu trong máy.
+
+## 5. Dữ liệu & sao lưu
+
+- Tiến độ được lưu **trong trình duyệt của bạn** (`localStorage`, khóa `toeic90_v2`) — không có máy chủ, không tài khoản, không thu thập dữ liệu.
+- **Sao lưu:** tab **Thêm → Cài đặt → Xuất dữ liệu** (tải file JSON). **Khôi phục:** chọn file JSON ở mục Nhập dữ liệu — dùng khi đổi máy hoặc đổi trình duyệt.
+- **Đặt lại:** xóa toàn bộ tiến độ để bắt đầu lại từ Ngày 1.
+- Dữ liệu phiên bản cũ (nếu từng dùng) sẽ tự động được chuyển đổi sang định dạng mới.
+
+## 6. Chạy thử trên máy
+
+Không cần build, không phụ thuộc thư viện ngoài — chỉ cần một web server tĩnh (để service worker hoạt động):
 
 ```bash
-# Python 3
+# Cách 1: Python
 python -m http.server 8080
-# sau đó mở http://localhost:8080
+
+# Cách 2: Node
+npx serve .
 ```
 
-## Triển khai với GitHub Pages
+Mở `http://localhost:8080`. Có thể mở trực tiếp `index.html` để xem giao diện, nhưng tính năng offline/PWA cần `http://localhost` hoặc HTTPS.
 
-1. Vào **Settings → Pages** của repository.
-2. Ở mục **Build and deployment**, chọn **Source: Deploy from a branch**.
-3. Chọn branch `main` và thư mục `/ (root)`, bấm **Save**.
-4. Sau ít phút, ứng dụng sẽ có tại `https://<username>.github.io/<repo-name>/`.
+## 7. Cấu trúc thư mục
 
-## Cài đặt như ứng dụng (PWA)
+```
+index.html               Khung ứng dụng (topbar, view, bottom nav, toast, confetti)
+style.css                Toàn bộ giao diện (mobile-first, responsive)
+app.js                   Logic: router, state, SRS, runner bài tập/thi, các màn hình
+manifest.webmanifest     Khai báo PWA
+sw.js                    Service Worker – cache offline (đổi CACHE khi phát hành bản mới)
+icon.svg                 Biểu tượng ứng dụng
+data-plan.js             Lộ trình 90 ngày: 4 giai đoạn, 13 tuần, 90 ngày, mốc thi thử
+data-vocab.js            30 bộ từ vựng × 10 từ
+data-grammar.js          24 chuyên đề ngữ pháp + quiz
+data-listening.js        Part 2 (20 câu) + 16 bài nghe theo ngày
+data-reading.js          Part 5 (80 câu), Part 6 (6 đoạn), Part 7 (10 bài)
+data-speaking.js         Tình huống giao tiếp/nói, đề viết, trích dẫn, tài nguyên, mẹo thi, phương pháp
+.nojekyll                Giữ nguyên file khi deploy GitHub Pages
+```
 
-- **Android/Chrome:** mở trang web, bấm nút **Cài app** trên thanh tiêu đề hoặc chọn *Thêm vào màn hình chính*.
-- **iPhone/Safari:** bấm *Chia sẻ → Thêm vào MH chính*.
-- **Máy tính/Chrome/Edge:** bấm biểu tượng cài đặt trên thanh địa chỉ.
+Toàn bộ nội dung học nằm trong các file `data-*.js` dạng `window.TD = ...`, có thể sửa/thêm trực tiếp mà không đụng tới logic.
 
-## Ghi chú
+## 8. Ghi chú kỹ thuật
 
-- Tiến độ học chỉ lưu trên thiết bị/trình duyệt đang dùng.
-- Tính năng đọc to sử dụng giọng đọc có sẵn của trình duyệt (Web Speech API).
+- **Công nghệ:** HTML + CSS + JavaScript thuần (ES6), không framework, không bước build, không thư viện ngoài.
+- **Phát âm:** dùng Web Speech API (giọng đọc có sẵn của thiết bị/trình duyệt). Nếu máy không có giọng tiếng Anh, app vẫn hiển thị transcript và giải thích.
+- **Ghi âm:** dùng micro qua `MediaRecorder` (cần HTTPS hoặc localhost). Nếu trình duyệt không hỗ trợ, bạn vẫn có thể tự nói theo mẫu và tick checklist.
+- **Cập nhật phiên bản:** khi sửa `app.js`/`style.css`/dữ liệu, tăng số trong `const CACHE = 'toeic90-v2'` ở `sw.js` để người dùng nhận bản mới; file tĩnh được trả từ cache và tự làm mới ngầm ở lần mở kế tiếp.
+- **Điểm thi thử trong app** (chẩn đoán, mini, milestone, mock 34 câu) chỉ là ước lượng theo tỷ lệ đúng để theo dõi tiến bộ — không phải thang điểm quy đổi chính thức của ETS. Điểm thật hãy nhập từ đề full 120 phút.
+- Nội dung bài học được biên soạn phục vụ mục đích tự học cá nhân, không liên kết với ETS; “TOEIC” là nhãn hiệu của ETS.
