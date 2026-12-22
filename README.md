@@ -99,8 +99,8 @@ Toàn bộ nội dung học nằm trong các file `data-*.js` dạng `window.TD 
 ## 8. Ghi chú kỹ thuật
 
 - **Công nghệ:** HTML + CSS + JavaScript thuần (ES6), không framework, không bước build, không thư viện ngoài.
-- **Phát âm:** dùng Web Speech API (giọng đọc có sẵn của thiết bị/trình duyệt). Nếu máy không có giọng tiếng Anh, app vẫn hiển thị transcript và giải thích.
+- **Phát âm / giọng đọc:** ưu tiên Web Speech API (giọng đọc có sẵn của thiết bị/trình duyệt — chạy offline). Câu đầu tiên được đọc ngay trong lúc bấm nút để tương thích iOS Safari. Nếu thiết bị không đọc được (không hỗ trợ TTS, báo lỗi, hoặc im lặng quá ~2,6 giây) và đang có mạng, app **tự chuyển sang giọng dự phòng trực tuyến**: tải từng đoạn MP3 qua Service Worker (`./tts` → Google Translate TTS) và phát bằng thẻ Audio, có thể đổi tốc độ 0.8x. Trạng thái phát hiện ngay dưới nút nghe (🔊 Đang phát… / 🌐 Đang phát giọng dự phòng… / ✅ Đã phát xong). Nếu vẫn không phát được, app báo rõ trên màn hình và tự mở transcript (khi đang luyện tập) để bạn không bị kẹt. Có thể tắt giọng dự phòng trong **Thêm → Cài đặt** nếu muốn dùng hoàn toàn offline.
 - **Ghi âm:** dùng micro qua `MediaRecorder` (cần HTTPS hoặc localhost). Nếu trình duyệt không hỗ trợ, bạn vẫn có thể tự nói theo mẫu và tick checklist.
-- **Cập nhật phiên bản:** khi sửa `app.js`/`style.css`/dữ liệu, tăng số trong `const CACHE = 'toeic90-v2'` ở `sw.js` để người dùng nhận bản mới; file tĩnh được trả từ cache và tự làm mới ngầm ở lần mở kế tiếp.
+- **Cập nhật phiên bản:** khi sửa `app.js`/`style.css`/dữ liệu, tăng số trong `const CACHE = 'toeic90-v3'` ở `sw.js` để người dùng nhận bản mới; file tĩnh được trả từ cache và tự làm mới ngầm ở lần mở kế tiếp.
 - **Điểm thi thử trong app** (chẩn đoán, mini, milestone, mock 34 câu) chỉ là ước lượng theo tỷ lệ đúng để theo dõi tiến bộ — không phải thang điểm quy đổi chính thức của ETS. Điểm thật hãy nhập từ đề full 120 phút.
 - Nội dung bài học được biên soạn phục vụ mục đích tự học cá nhân, không liên kết với ETS; “TOEIC” là nhãn hiệu của ETS.

@@ -22,7 +22,7 @@
 
   const STORE_KEY = 'toeic90_v2';
   const OLD_KEY = 'toeic90_state';
-  const APP_VERSION = '2.0.0';
+  const APP_VERSION = '2.1.0';
 
   /* ------------------------------------------------------------------------
      Tiện ích chung
@@ -91,7 +91,7 @@
     return {
       v: 2,
       createdAt: new Date().toISOString(),
-      settings: { examDate: PLAN.examDate || '2027-03-21', target: PLAN.target || 800, ttsRate: 1.0, voiceURI: '' },
+      settings: { examDate: PLAN.examDate || '2027-03-21', target: PLAN.target || 800, ttsRate: 1.0, voiceURI: '', ttsFallback: true },
       days: {}, srs: {}, results: {}, attempts: [], errors: [], skills: {},
       writing: {}, speaking: {}, mocks: [], passive: {}, diagnostic: null
     };
@@ -194,11 +194,16 @@
 
   const TTS = {
     voices: [],
+    inited: false,
     init() {
       if (!('speechSynthesis' in window)) return;
-      const load = () => { try { this.voices = window.speechSynthesis.getVoices() || []; } catch (e) { this.voices = []; } };
+      const load = () => { try { const v = window.speechSynthesis.getVoices() || []; if (v.length || !this.voices.length) this.voices = v; } catch (e) { /* ignore */ } };
       load();
-      try { window.speechSynthesis.addEventListener('voiceschanged', load); } catch (e) { window.speechSynthesis.onvoiceschanged = load; }
+      if (this.inited) return;
+      this.inited = true;
+      try { window.speechSynthesis.addEventListener('voiceschanged', load); } catch (e) { try { window.speechSynthesis.onvoiceschanged = load; } catch (e2) { /* ignore */ } }
+      /* Một số trình duyệt chỉ trả về danh sách giọng sau vài trăm ms */
+      setTimeout(load, 400); setTimeout(load, 1500);
     },
     enVoices() { return this.voices.filter((v) => /^en([-_]|$)/i.test(v.lang || '')); },
     pick(kind) {
@@ -215,44 +220,210 @@
     }
   };
 
-  let speakToken = 0;
+  /* ------------------------------------------------------------------------
+     Giọng đọc: Web Speech API (ưu tiên, chạy offline) + giọng dự phòng trực tuyến
+     - Câu đầu tiên luôn được đọc NGAY trong cú bấm (bắt buộc với iOS Safari).
+     - Nếu máy không đọc được (không hỗ trợ TTS, báo lỗi, hoặc im lặng > 2.6s)
+       và có mạng + đang bật giọng dự phòng → tự chuyển sang phát MP3 qua thẻ Audio.
+     ------------------------------------------------------------------------ */
+  const SPEECH = {
+    token: 0,
+    watchdog: null,
+    audio: null,
+    abort: null,
+    ua: (typeof navigator !== 'undefined' && navigator.userAgent) || '',
+    get isIOS() { return /iP(hone|ad|od)/.test(this.ua) || (/Macintosh/.test(this.ua) && typeof document !== 'undefined' && 'ontouchend' in document); },
+    get supported() { return typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined'; },
+    refreshVoices() { if (!this.supported) return; try { const v = window.speechSynthesis.getVoices() || []; if (v.length) TTS.voices = v; } catch (e) { /* ignore */ } },
+    setStatus(text, kind) {
+      try { $$('.audio-status').forEach((el) => { el.textContent = text || ''; el.className = 'audio-status' + (kind ? ' ' + kind : ''); }); } catch (e) { /* ignore */ }
+    },
+    stopOnline() {
+      const a = this.audio; this.audio = null;
+      if (a) { try { a.onended = null; a.onerror = null; a.onplaying = null; a.pause(); a.removeAttribute('src'); } catch (e) { /* ignore */ } }
+    },
+    /* Chia câu dài thành từng đoạn ≤ 170 ký tự (giới hạn của giọng dự phòng) */
+    chunks(text) {
+      const clean = String(text || '').replace(/\s+/g, ' ').trim();
+      if (!clean) return [];
+      const parts = clean.match(/[^.!?]+[.!?]+["')\]]*\s*|[^.!?]+$/g) || [clean];
+      const out = []; let cur = '';
+      const pushLong = (s) => {
+        while (s.length > 170) {
+          let cut = s.lastIndexOf(', ', 165); if (cut < 60) cut = s.lastIndexOf(' ', 165); if (cut < 40) cut = 165;
+          out.push(s.slice(0, cut + 1).trim()); s = s.slice(cut + 1).trim();
+        }
+        if (s) out.push(s);
+      };
+      parts.forEach((p) => {
+        p = p.trim(); if (!p) return;
+        if (!cur) { if (p.length > 170) pushLong(p); else cur = p; }
+        else if ((cur + ' ' + p).length <= 170) cur += ' ' + p;
+        else { pushLong(cur); cur = ''; if (p.length > 170) pushLong(p); else cur = p; }
+      });
+      if (cur) pushLong(cur);
+      return out;
+    },
+    useProxy: false,
+    ensureProxy(timeoutMs) {
+      return new Promise((resolve) => {
+        if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) { resolve(false); return; }
+        if (navigator.serviceWorker.controller) { resolve(true); return; }
+        let done = false;
+        const fin = (v) => { if (done) return; done = true; clearTimeout(t); resolve(v); };
+        const t = setTimeout(() => fin(!!navigator.serviceWorker.controller), timeoutMs || 1300);
+        try {
+          navigator.serviceWorker.addEventListener('controllerchange', () => fin(true));
+          navigator.serviceWorker.ready.then(() => { if (navigator.serviceWorker.controller) fin(true); }).catch(() => fin(false));
+        } catch (e) { fin(false); }
+      });
+    },
+    onlineUrl(chunk) {
+      const q = encodeURIComponent(chunk);
+      const viaSw = this.useProxy || (typeof navigator !== 'undefined' && navigator.serviceWorker && navigator.serviceWorker.controller);
+      return viaSw ? ('./tts?tl=en&q=' + q) : ('https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=en&q=' + q);
+    },
+    speakOnline(items, o) {
+      return new Promise((resolve) => {
+        const segs = [];
+        items.forEach((it) => { SPEECH.chunks(it.text).forEach((c) => segs.push({ text: c, rate: o.baseRate * (it.rateMul || 1), pause: it.pause == null ? 220 : it.pause })); });
+        if (!segs.length) { resolve(false); return; }
+        let k = 0; let finished = false;
+        const end = (ok) => { if (finished) return; finished = true; if (SPEECH.abort === abort) SPEECH.abort = null; SPEECH.stopOnline(); resolve(ok); };
+        const abort = () => { if (finished) return; finished = true; SPEECH.stopOnline(); resolve(false); };
+        SPEECH.abort = abort;
+        const playNext = () => {
+          if (finished) return;
+          if (o.token !== SPEECH.token) { end(false); return; }
+          if (k >= segs.length) { end(true); return; }
+          const seg = segs[k++];
+          const a = new Audio();
+          SPEECH.audio = a;
+          a.preload = 'auto';
+          a.src = SPEECH.onlineUrl(seg.text);
+          try { a.playbackRate = Math.max(0.5, Math.min(1.6, seg.rate)); } catch (e) { /* ignore */ }
+          let started = false;
+          const wd = setTimeout(() => { if (!started && !finished) { try { a.pause(); } catch (e) { /* ignore */ } end(false); } }, 7000);
+          a.onplaying = () => { started = true; clearTimeout(wd); SPEECH.setStatus('🌐 Đang phát (giọng dự phòng trực tuyến)…', 'on'); };
+          a.onended = () => { clearTimeout(wd); if (finished) return; if (o.token !== SPEECH.token) { end(false); return; } setTimeout(playNext, Math.min(seg.pause, 450)); };
+          a.onerror = () => { clearTimeout(wd); end(false); };
+          try {
+            const p = a.play();
+            if (p && p.catch) p.catch(() => { clearTimeout(wd); end(false); });
+          } catch (e) { clearTimeout(wd); end(false); }
+        };
+        playNext();
+      });
+    },
+    speakDevice(items, o) {
+      return new Promise((resolve) => {
+        const synth = window.speechSynthesis;
+        let i = 0; let finished = false;
+        const end = (ok, from) => {
+          if (finished) return; finished = true; clearTimeout(SPEECH.watchdog);
+          if (SPEECH.abort === abort) SPEECH.abort = null;
+          resolve({ ok: ok, from: from == null ? i : from });
+        };
+        const abort = () => { if (finished) return; finished = true; clearTimeout(SPEECH.watchdog); resolve({ ok: false, from: i }); };
+        SPEECH.abort = abort;
+        const next = () => {
+          if (finished) return;
+          if (o.token !== SPEECH.token) { end(false); return; }
+          if (i >= items.length) { end(true); return; }
+          const it = items[i];
+          let u;
+          try { u = new SpeechSynthesisUtterance(String(it.text)); } catch (e) { end(false, i); return; }
+          SPEECH.refreshVoices();
+          const voice = TTS.pick(it.voice || 'any');
+          u.lang = (voice && voice.lang) || it.lang || 'en-US';
+          if (voice) u.voice = voice;
+          u.rate = Math.max(0.5, Math.min(1.6, o.baseRate * (it.rateMul || 1)));
+          u.pitch = it.pitch || 1;
+          u.volume = 1;
+          let settled = false;
+          const failItem = () => { if (settled) return; settled = true; clearTimeout(SPEECH.watchdog); try { synth.cancel(); } catch (e) { /* ignore */ } end(false, i); };
+          u.onstart = () => { clearTimeout(SPEECH.watchdog); SPEECH.setStatus('🔊 Đang phát…', 'on'); };
+          u.onend = () => {
+            if (settled) return; settled = true; clearTimeout(SPEECH.watchdog);
+            if (o.token !== SPEECH.token) { end(false); return; }
+            i++;
+            setTimeout(next, it.pause == null ? 220 : it.pause);
+          };
+          u.onerror = (ev) => {
+            const err = (ev && ev.error) || '';
+            if (err === 'interrupted' || err === 'canceled') { if (settled) return; settled = true; clearTimeout(SPEECH.watchdog); end(false); return; }
+            failItem();
+          };
+          try { synth.speak(u); } catch (e) { failItem(); return; }   /* đồng bộ ngay trong cú bấm – cần cho iOS Safari */
+          clearTimeout(SPEECH.watchdog);
+          SPEECH.watchdog = setTimeout(() => { if (!settled) failItem(); }, i === 0 ? 2600 : 4500);
+        };
+        next();
+      });
+    },
+    run(items, o) {
+      const allowOnline = !(state && state.settings && state.settings.ttsFallback === false);
+      const online = allowOnline && (typeof navigator === 'undefined' || navigator.onLine !== false);
+      const reveal = () => { try { $$('.run-card details.transcript, .audio-box details.transcript, .run-card details.p2-text').forEach((d) => { d.open = true; }); } catch (e) { /* ignore */ } };
+      const fail = (msg) => {
+        if (o.token !== SPEECH.token) return;
+        SPEECH.setStatus('🔇 ' + msg, 'err'); toast('🔇 ' + msg, 'err'); reveal();
+      };
+      const toOnline = (from) => {
+        if (o.token !== SPEECH.token) return Promise.resolve(false);
+        if (!online) { fail('Thiết bị này không phát được giọng đọc. Hãy đọc transcript bên dưới, hoặc bật mạng để dùng giọng dự phòng.'); return Promise.resolve(false); }
+        SPEECH.setStatus('🌐 Đang phát (giọng dự phòng trực tuyến)…', 'on');
+        return SPEECH.ensureProxy(1300).then((hasProxy) => {
+          if (o.token !== SPEECH.token) return false;
+          SPEECH.useProxy = hasProxy;
+          return SPEECH.speakOnline(items.slice(from || 0), o);
+        }).then((ok) => {
+          if (ok && o.token === SPEECH.token) SPEECH.setStatus('✅ Đã phát xong.', '');
+          else if (!ok) fail('Không phát được giọng đọc. Hãy kiểm tra kết nối mạng và loa thiết bị, hoặc đọc transcript bên dưới.');
+          return ok;
+        });
+      };
+      if (!SPEECH.supported) return toOnline(0);
+      return SPEECH.speakDevice(items, o).then((res) => {
+        if (res.ok) { if (o.token === SPEECH.token) SPEECH.setStatus('✅ Đã phát xong.', ''); return true; }
+        if (o.token !== SPEECH.token) return false;
+        return toOnline(res.from || 0);
+      });
+    }
+  };
+
   function stopSpeaking() {
-    speakToken++;
-    try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+    const ab = SPEECH.abort; SPEECH.abort = null;
+    SPEECH.token++;
+    clearTimeout(SPEECH.watchdog);
+    SPEECH.stopOnline();
+    SPEECH.setStatus('');
+    if (ab) { try { ab(); } catch (e) { /* ignore */ } }
+    try { if (SPEECH.supported && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) window.speechSynthesis.cancel(); } catch (e) { /* ignore */ }
   }
+
   function speakSeq(items, opts) {
     opts = opts || {};
-    if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
-      toast('Thiết bị chưa hỗ trợ đọc văn bản (TTS). Hãy dùng phần chữ/transcript nhé.');
-      return Promise.resolve(false);
-    }
+    const norm = (items || []).map((raw) => (typeof raw === 'string' ? { text: raw } : raw)).filter((it) => it && it.text);
+    if (!norm.length) return Promise.resolve(false);
+    let wasBusy = false;
+    try { wasBusy = SPEECH.supported && !!(window.speechSynthesis.speaking || window.speechSynthesis.pending); } catch (e) { /* ignore */ }
     stopSpeaking();
-    const token = ++speakToken;
-    const baseRate = opts.rate || (state.settings && state.settings.ttsRate) || 1;
-    return new Promise((resolve) => {
-      let i = 0;
-      const next = () => {
-        if (token !== speakToken) { resolve(false); return; }
-        if (i >= items.length) { resolve(true); return; }
-        const raw = items[i]; i++;
-        const it = typeof raw === 'string' ? { text: raw } : raw;
-        if (!it || !it.text) { next(); return; }
-        let u;
-        try { u = new SpeechSynthesisUtterance(String(it.text)); } catch (e) { resolve(false); return; }
-        const voice = TTS.pick(it.voice || 'any');
-        u.lang = (voice && voice.lang) || it.lang || 'en-US';
-        if (voice) u.voice = voice;
-        u.rate = Math.max(0.5, Math.min(1.6, baseRate * (it.rateMul || 1)));
-        u.pitch = it.pitch || 1;
-        let done = false;
-        const go = () => { if (done) return; done = true; setTimeout(next, it.pause == null ? 220 : it.pause); };
-        u.onend = go; u.onerror = go;
-        try { window.speechSynthesis.speak(u); } catch (e) { resolve(false); }
-      };
-      setTimeout(next, 70);
-    });
+    const token = ++SPEECH.token;
+    const baseRate = Number(opts.rate || (state && state.settings && state.settings.ttsRate) || 1) || 1;
+    const go = () => { if (token !== SPEECH.token) return Promise.resolve(false); return SPEECH.run(norm, { token: token, baseRate: baseRate }); };
+    /* Đang phát dở mà bị bấm lại: Chrome/Android cần một nhịp nghỉ ngắn sau cancel() mới phát lại ổn định. */
+    if (wasBusy && SPEECH.supported && !SPEECH.isIOS) return new Promise((resolve) => { setTimeout(() => { resolve(go()); }, 90); });
+    return go();
   }
-  function say(text) { if (!text) return; speakSeq([{ text: String(text), pause: 100 }]); }
+
+  function say(text, el) {
+    if (!text) return Promise.resolve(false);
+    if (el && el.classList) el.classList.add('playing');
+    const p = speakSeq([{ text: String(text), pause: 100 }]);
+    if (el && el.classList) p.then(() => el.classList.remove('playing'), () => el.classList.remove('playing'));
+    return p;
+  }
 
   const Rec = {
     mr: null, stream: null, chunks: [], url: null, timer: null, startedAt: 0, active: false,
@@ -1486,7 +1657,8 @@
             '<label class="field"><span>Mục tiêu điểm L&R</span><input type="number" id="setTarget" min="500" max="990" step="10" value="' + esc(s.target || 800) + '"></label>' +
             '<label class="field"><span>Tốc độ giọng đọc: <b id="rateVal">' + Number(s.ttsRate || 1).toFixed(2) + 'x</b></span><input type="range" id="setRate" min="0.6" max="1.4" step="0.05" value="' + esc(s.ttsRate || 1) + '"></label>' +
             '<label class="field"><span>Giọng đọc tiếng Anh</span><select id="setVoice"><option value="">Tự động (ưu tiên giọng Mỹ)</option>' + voices.map((v) => '<option value="' + esc(v.voiceURI) + '"' + (s.voiceURI === v.voiceURI ? ' selected' : '') + '>' + esc(v.name) + ' (' + esc(v.lang) + ')</option>').join('') + '</select></label>' +
-            '<div class="field-full voice-test"><button type="button" class="btn btn-soft btn-sm" id="testVoice">🔊 Nghe thử giọng đọc</button><span class="muted small">' + (voices.length ? voices.length + ' giọng tiếng Anh khả dụng trên thiết bị này.' : 'Đang tải danh sách giọng đọc… Nếu không có, thiết bị có thể chưa hỗ trợ TTS.') + '</span></div>' +
+            '<div class="field-full voice-test"><button type="button" class="btn btn-soft btn-sm" id="testVoice">🔊 Nghe thử giọng đọc</button><span class="muted small">' + (voices.length ? voices.length + ' giọng tiếng Anh khả dụng trên thiết bị này.' : 'Đang tải danh sách giọng đọc… Nếu không có, app sẽ dùng giọng dự phòng trực tuyến (khi có mạng).') + '</span><div class="audio-status" aria-live="polite"></div></div>' +
+            '<label class="field-full check-item"><input type="checkbox" id="setFallback"' + (s.ttsFallback === false ? '' : ' checked') + '><span><b>Giọng dự phòng trực tuyến</b> — khi thiết bị không đọc được (hoặc không có giọng tiếng Anh), app tự phát giọng đọc qua mạng. Cần kết nối Internet; bỏ tick nếu muốn dùng hoàn toàn ngoại tuyến.</span></label>' +
             '<div class="field-full"><button class="btn btn-primary btn-block" type="submit">Lưu cài đặt</button></div>' +
           '</form>' +
           '<p class="muted small">Gợi ý: tốc độ 1.0x là giọng chuẩn; khi luyện nghe nâng cao, hãy thử 1.1x–1.2x để quen với tốc độ thi thật.</p>' +
@@ -1500,7 +1672,7 @@
         '</div>' +
         '<div class="card">' +
           '<h2 class="card-title">📲 Cài ứng dụng & dùng offline</h2>' +
-          '<ul class="bullets"><li><b>Android (Chrome/Edge):</b> menu ⋮ → “Cài đặt ứng dụng” hoặc “Thêm vào màn hình chính”.</li><li><b>iPhone/iPad (Safari):</b> nút Chia sẻ → “Thêm vào MH chính”.</li><li><b>Máy tính:</b> biểu tượng cài đặt ở thanh địa chỉ Chrome/Edge.</li><li>Sau lần mở đầu tiên, app hoạt động offline. Giọng đọc TTS dùng giọng có sẵn của thiết bị.</li></ul>' +
+          '<ul class="bullets"><li><b>Android (Chrome/Edge):</b> menu ⋮ → “Cài đặt ứng dụng” hoặc “Thêm vào màn hình chính”.</li><li><b>iPhone/iPad (Safari):</b> nút Chia sẻ → “Thêm vào MH chính”.</li><li><b>Máy tính:</b> biểu tượng cài đặt ở thanh địa chỉ Chrome/Edge.</li><li>Sau lần mở đầu tiên, app hoạt động offline. Giọng đọc ưu tiên giọng có sẵn của thiết bị (TTS); nếu thiết bị không đọc được, app tự chuyển sang giọng dự phòng trực tuyến khi có mạng.</li></ul>' +
         '</div>' +
         '<div class="card about-card"><h2 class="card-title">ℹ️ Giới thiệu</h2><p class="muted">TOEIC 90 phiên bản ' + APP_VERSION + ' — lộ trình 90 ngày cá nhân hóa cho người đi làm: từ vựng SRS, 24 chuyên đề ngữ pháp, luyện nghe – đọc theo Part, thi thử, sổ lỗi, và thực hành nói – viết công sở. Không cần đăng ký tài khoản, không quảng cáo, không gửi dữ liệu đi đâu.</p><p class="muted small">Chúc bạn học đều mỗi tối 22:00 và chạm mốc 800+ vào tháng 3/2027. Bạn làm được! 💪</p></div>' +
       '</div>';
@@ -1527,6 +1699,7 @@
           state.settings.examDate = exam; state.settings.target = tg;
           state.settings.ttsRate = Number($('#setRate', root).value) || 1;
           state.settings.voiceURI = $('#setVoice', root).value || '';
+          const fb = $('#setFallback', root); state.settings.ttsFallback = fb ? !!fb.checked : true;
           save(); toast('✅ Đã lưu cài đặt', 'ok'); renderRoute({ keepScroll: true });
         });
         const ex = $('#exportBtn', root);
@@ -1666,13 +1839,13 @@
     return {
       top: { title: 'Luyện nói', back: '#/comm' }, active: 'more', html: html,
       bind: function (root) {
-        $$('[data-act="say"]', root).forEach((b) => b.addEventListener('click', () => say(b.getAttribute('data-text'))));
+        $$('[data-act="say"]', root).forEach((b) => b.addEventListener('click', () => say(b.getAttribute('data-text'), b)));
         const sa = $('[data-act="say-all"]', root);
-        if (sa) sa.addEventListener('click', () => { speakSeq(sc.phrases.map((p, i) => ({ text: p[0], voice: i % 2 ? 'male' : 'female', pause: 420 }))); });
+        if (sa) sa.addEventListener('click', () => { sa.classList.add('playing'); speakSeq(sc.phrases.map((p, i) => ({ text: p[0], voice: i % 2 ? 'male' : 'female', pause: 420 }))).then(() => sa.classList.remove('playing'), () => sa.classList.remove('playing')); });
         const ts = $('[data-act="toggle-sample"]', root);
         if (ts) ts.addEventListener('click', () => { const body = $('#sampleBody', root); body.hidden = !body.hidden; ts.textContent = body.hidden ? 'Xem bài mẫu' : 'Ẩn bài mẫu'; });
         const ss = $('[data-act="say-sample"]', root);
-        if (ss) ss.addEventListener('click', () => speakSeq([{ text: sc.sample.replace(/\s+/g, ' '), pause: 200 }]));
+        if (ss) ss.addEventListener('click', () => { ss.classList.add('playing'); speakSeq([{ text: sc.sample.replace(/\s+/g, ' '), pause: 200 }]).then(() => ss.classList.remove('playing'), () => ss.classList.remove('playing')); });
         const rb = $('#recBtn', root);
         if (rb) rb.addEventListener('click', () => Rec.toggle());
         const rd = $('#recDel', root);
@@ -1904,7 +2077,7 @@
     return {
       top: { title: 'Học từ mới', back: '#/vocab' }, active: 'vocab', html: html,
       bind: function (root) {
-        const sw = $('[data-act="say-word"]', root); if (sw) sw.addEventListener('click', () => say(w.en + '. ' + w.ex));
+        const sw = $('[data-act="say-word"]', root); if (sw) sw.addEventListener('click', () => say(w.en + '. ' + w.ex, sw));
         const rv = $('[data-act="reveal"]', root); if (rv) rv.addEventListener('click', () => { fl.revealed = true; renderRoute({ keepScroll: true }); });
         const advance = (again) => {
           markLearned(w.en);
@@ -2007,7 +2180,7 @@
     return {
       top: { title: 'Ôn từ vựng', back: '#/vocab' }, active: 'vocab', html: html,
       bind: function (root) {
-        const sw = $('[data-act="say-word"]', root); if (sw) sw.addEventListener('click', () => say(w.en));
+        const sw = $('[data-act="say-word"]', root); if (sw) sw.addEventListener('click', () => say(w.en, sw));
         const rv = $('[data-act="reveal"]', root); if (rv) rv.addEventListener('click', () => { rf.revealed = true; renderRoute({ keepScroll: true }); });
         $$('[data-grade]', root).forEach((b) => b.addEventListener('click', () => {
           const g = b.getAttribute('data-grade');
@@ -2048,7 +2221,7 @@
       '</div>';
     return {
       top: { title: 'Bộ từ ' + (set + 1), back: '#/vocab' }, active: 'vocab', html: html,
-      bind: function (root) { $$('[data-act="say"]', root).forEach((b) => b.addEventListener('click', () => say(b.getAttribute('data-text')))); }
+      bind: function (root) { $$('[data-act="say"]', root).forEach((b) => b.addEventListener('click', () => say(b.getAttribute('data-text'), b))); }
     };
   }
 
@@ -2159,7 +2332,7 @@
       '</div>';
     return {
       top: { title: 'Ngữ pháp', back: '#/practice?tab=grammar' }, active: 'practice', html: html,
-      bind: function (root) { $$('[data-act="say"]', root).forEach((b) => b.addEventListener('click', () => say(b.getAttribute('data-text')))); }
+      bind: function (root) { $$('[data-act="say"]', root).forEach((b) => b.addEventListener('click', () => say(b.getAttribute('data-text'), b))); }
     };
   }
 
@@ -2313,11 +2486,13 @@
     if (q.p2) {
       return '<div class="audio-box p2-audio"><div class="audio-ico">🎧</div><div class="audio-main"><b>Part 2 · Question-Response</b><span>Nghe câu hỏi và 3 lựa chọn (A, B, C) rồi chọn phản hồi đúng nhất.</span>' +
         '<div class="audio-actions"><button class="btn btn-primary btn-sm" data-act="play-p2" type="button">▶ Nghe câu hỏi & đáp án</button><button class="btn btn-soft btn-sm" data-act="play-p2-slow" type="button">🐢 Nghe chậm 0.8x</button><button class="btn btn-ghost btn-sm" data-act="stop-audio" type="button">⏹ Dừng</button></div>' +
+        '<div class="audio-status" aria-live="polite"></div>' +
         '<details class="transcript p2-text"><summary>📄 Không nghe được? Xem câu hỏi bằng chữ</summary><div class="tr-body"><p><b>Question:</b> ' + esc(q.prompt) + '</p>' + q.opts.map((o, i) => '<p><b>(' + LETTERS[i] + ')</b> ' + esc(o) + '</p>').join('') + '</div></details></div></div>';
     }
     if (q.audio) {
       return '<div class="audio-box"><div class="audio-ico">🎧</div><div class="audio-main"><b>' + esc(q.audio.title) + '</b><span>' + esc(q.audio.scene) + '</span>' +
         '<div class="audio-actions"><button class="btn btn-primary btn-sm" data-act="play-audio" type="button">▶ Nghe bài</button><button class="btn btn-soft btn-sm" data-act="play-audio-slow" type="button">🐢 Nghe chậm 0.8x</button><button class="btn btn-ghost btn-sm" data-act="stop-audio" type="button">⏹ Dừng</button><button class="btn btn-ghost btn-sm" data-act="play-question" type="button">❓ Đọc câu hỏi</button></div>' +
+        '<div class="audio-status" aria-live="polite"></div>' +
         (revealed ? transcriptHTML(q) : '') + '</div></div>';
     }
     return '';
@@ -2509,7 +2684,21 @@
     $$('[data-act="play-p2"],[data-act="play-p2-slow"],[data-act="play-audio"],[data-act="play-audio-slow"],[data-act="play-question"]', root).forEach((b) => b.addEventListener('click', () => {
       const act = b.getAttribute('data-act');
       b.classList.add('playing');
-      playAudioAction(act, q).then(() => { b.classList.remove('playing'); }).catch(() => { b.classList.remove('playing'); });
+      playAudioAction(act, q).then((ok) => {
+        const stEl = $('.audio-status', root);
+        /* ok === false khi bị lệnh mới hơn thay thế (status đang "on") → giữ .playing cho lệnh mới */
+        if (ok !== false || !(stEl && stEl.classList.contains('on'))) b.classList.remove('playing');
+        /* Không phát được giọng đọc (không phải do người dùng bấm Dừng): tự hiện transcript để vẫn luyện được */
+        if (ok === false && stEl && stEl.classList.contains('err') && r.mode !== 'test' && q.audio) {
+          const box = $('.audio-box', root);
+          if (box && !$('details.transcript', box)) {
+            const main = $('.audio-main', box);
+            if (main) main.insertAdjacentHTML('beforeend', transcriptHTML(q));
+          }
+          $$('.audio-box details.transcript', root).forEach((d) => { d.open = true; });
+          try { const d = $('.audio-box details.transcript', root); if (d && d.scrollIntoView) d.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { /* ignore */ }
+        }
+      }).catch(() => { b.classList.remove('playing'); });
     }));
     $$('[data-act="stop-audio"]', root).forEach((b) => b.addEventListener('click', () => stopSpeaking()));
     const rw = $('[data-act="retry-wrong"]', root); if (rw) rw.addEventListener('click', retryWrong);

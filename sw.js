@@ -1,5 +1,5 @@
 /* TOEIC 90 – Service Worker (offline-first PWA) */
-const CACHE = 'toeic90-v2';
+const CACHE = 'toeic90-v3';
 const FILES = [
   './',
   './index.html',
@@ -34,6 +34,15 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
+  /* Giọng đọc dự phòng trực tuyến: proxy cùng origin tới Google TTS (không gửi Referer) */
+  if (url.pathname.endsWith('/tts')) {
+    const q = url.searchParams.get('q') || '';
+    const tl = (url.searchParams.get('tl') || 'en').replace(/[^a-zA-Z-]/g, '') || 'en';
+    if (!q || q.length > 400) { e.respondWith(new Response('bad request', { status: 400 })); return; }
+    const target = 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=' + tl + '&q=' + encodeURIComponent(q);
+    e.respondWith(fetch(target, { mode: 'no-cors', referrerPolicy: 'no-referrer', headers: { 'Accept': '*/*' } }).catch(() => new Response('offline', { status: 502 })));
+    return;
+  }
   if (req.mode === 'navigate') {
     e.respondWith(
       fetch(req).then((res) => {
