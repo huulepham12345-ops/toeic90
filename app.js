@@ -340,11 +340,14 @@
           u.rate = Math.max(0.5, Math.min(1.6, o.baseRate * (it.rateMul || 1)));
           u.pitch = it.pitch || 1;
           u.volume = 1;
-          let settled = false;
+          let settled = false; let startAt = 0;
           const failItem = () => { if (settled) return; settled = true; clearTimeout(SPEECH.watchdog); try { synth.cancel(); } catch (e) { /* ignore */ } end(false, i); };
-          u.onstart = () => { clearTimeout(SPEECH.watchdog); SPEECH.setStatus('🔊 Đang phát…', 'on'); };
+          u.onstart = () => { startAt = Date.now(); clearTimeout(SPEECH.watchdog); SPEECH.setStatus('🔊 Đang phát…', 'on'); };
           u.onend = () => {
-            if (settled) return; settled = true; clearTimeout(SPEECH.watchdog);
+            if (settled) return;
+            /* Một số máy báo "đọc xong" gần như tức thì mà không ra tiếng (thiếu dữ liệu giọng) → coi như lỗi */
+            if (!startAt || (String(it.text).length > 24 && Date.now() - startAt < 450)) { failItem(); return; }
+            settled = true; clearTimeout(SPEECH.watchdog);
             if (o.token !== SPEECH.token) { end(false); return; }
             i++;
             setTimeout(next, it.pause == null ? 220 : it.pause);
