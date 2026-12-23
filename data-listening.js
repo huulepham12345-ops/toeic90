@@ -16,7 +16,7 @@ TD.part2 = [
   { id: 'p2-13', q: 'Why don\'t we take a short break?', opts: ['That sounds good.', 'Because we\'re tired.', 'For fifteen minutes.'], a: 0, e: 'Câu gợi ý "Why don\'t we..." → đáp lại bằng sự đồng ý.' },
   { id: 'p2-14', q: 'Who should I contact about the delivery delay?', opts: ['The shipping department.', 'Last Tuesday.', 'It was delivered on time.'], a: 0, e: 'Who → bộ phận/người phụ trách.' },
   { id: 'p2-15', q: 'Is the conference room available at 3 p.m.?', opts: ['No, it\'s already booked.', 'Yes, I\'ll take it.', 'At the hotel.'], a: 0, e: 'Câu hỏi Yes/No về phòng họp → đã được đặt.' },
-  { id: 'p2-16', q: 'How do I get to the train station from here?', opts: ['It takes ten minutes by taxi.', 'Yes, I like trains.', 'At 8:15 a.m.'], a: 0, e: 'How (bằng cách nào / mất bao lâu) → chỉ đường/thời gian di chuyển.' },
+  { id: 'p2-16', q: 'How do I get to the train station from here?', opts: ['It takes ten minutes by taxi.', 'Yes, I like trains.', 'At 8:15 a.m.'], a: 0, e: 'How (bằng cách nào) → trả lời bằng phương tiện/cách thức; "It takes ten minutes by taxi" cho biết cả phương tiện (by taxi) lẫn thời gian. Hỏi thời lượng thường dùng "How long".' },
   { id: 'p2-17', q: 'You haven\'t sent the invoice yet, have you?', opts: ['No, I\'ll send it right away.', 'Yes, it was very expensive.', 'She paid in cash.'], a: 0, e: 'Câu hỏi đuôi phủ định → xác nhận chưa gửi và hứa gửi ngay.' },
   { id: 'p2-18', q: 'What did you think of the new marketing proposal?', opts: ['I thought it was very creative.', 'Yes, I think so.', 'It\'s on the table.'], a: 0, e: 'What ... think of (đánh giá thế nào) → đưa ra ý kiến.' },
   { id: 'p2-19', q: 'Should we order lunch for the team?', opts: ['Sure, I\'ll call the restaurant.', 'No, it was delicious.', 'We ordered it yesterday.'], a: 0, e: 'Đề xuất "Should we..." → đồng ý và hành động.' },
@@ -70,7 +70,7 @@ TD.listening = [
     keyVocab: [['change fee', 'phí đổi vé'], ['cover the fee', 'chi trả phí'], ['updated itinerary', 'lịch trình cập nhật'], ['reserve a seat', 'đặt chỗ ngồi']]
   },
   {
-    id: 'l4', part: 3, title: 'At the hotel front desk', scene: 'Khách doanh nhân nhận phòng và hỏi về phòng hội thảo.',
+    id: 'l4', part: 3, title: 'At the hotel front desk', scene: 'Khách doanh nhân nhận phòng và hỏi về trung tâm dịch vụ doanh nghiệp.',
     lines: [
       ['Man', 'Good evening. I have a reservation under the name David Chen.'],
       ['Woman', 'Welcome, Mr. Chen. Let me see... Yes, a single room for three nights. May I see your passport, please?'],

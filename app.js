@@ -19,10 +19,12 @@
   const RESOURCES = TD.resources || [];
   const TIPS = TD.examTips || [];
   const METHODS = TD.methods || [];
+  const SPEAK_RUBRICS = TD.speakRubrics || {};
+  const WRITE_RUBRICS = TD.writeRubrics || {};
 
   const STORE_KEY = 'toeic90_v2';
   const OLD_KEY = 'toeic90_state';
-  const APP_VERSION = '2.1.0';
+  const APP_VERSION = '2.2.0';
 
   /* ------------------------------------------------------------------------
      Tiện ích chung
@@ -91,7 +93,7 @@
     return {
       v: 2,
       createdAt: new Date().toISOString(),
-      settings: { examDate: PLAN.examDate || '2027-03-21', target: PLAN.target || 800, ttsRate: 1.0, voiceURI: '', ttsFallback: true },
+      settings: { examDate: PLAN.examDate || '2027-03-21', target: PLAN.target || 800, ttsRate: 1.0, voiceURI: '', ttsFallback: true, asrLang: 'en-US' },
       days: {}, srs: {}, results: {}, attempts: [], errors: [], skills: {},
       writing: {}, speaking: {}, mocks: [], passive: {}, diagnostic: null
     };
@@ -437,6 +439,14 @@
         return;
       }
       try {
+        /* Dừng phần nhận diện giọng nói đang chạy (nếu có) qua chính nút của nó để UI/điểm được xử lý gọn gàng */
+        const asrFree = document.getElementById('asrFreeBtn');
+        if (asrFree && asrFree.classList.contains('recording')) asrFree.click();
+        const asrMic = document.querySelector('[data-act="mic-phrase"].recording');
+        if (asrMic) asrMic.click();
+        if (ASR.listening) ASR.abort();
+      } catch (e) { /* ignore */ }
+      try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         this.stream = stream; this.chunks = [];
         const mr = new MediaRecorder(stream);
@@ -478,6 +488,190 @@
       this.url = null; this.mr = null;
     }
   };
+
+  /* ------------------------------------------------------------------------
+     Nhận diện giọng nói (Web Speech API) + chấm điểm nói
+     ------------------------------------------------------------------------ */
+  const ASR = {
+    get Ctor() { return window.SpeechRecognition || window.webkitSpeechRecognition || null; },
+    rec: null, session: 0, listening: false,
+    supported() { return !!this.Ctor; },
+    currentLang() { return (state && state.settings && state.settings.asrLang) || 'en-US'; },
+    start(opts) {
+      opts = opts || {};
+      const self = this;
+      this.abort();
+      const Ctor = this.Ctor;
+      if (!Ctor) { if (opts.onError) opts.onError('unsupported'); return false; }
+      let rec;
+      try { rec = new Ctor(); } catch (e) { if (opts.onError) opts.onError('unsupported'); return false; }
+      const session = ++this.session;
+      rec.lang = opts.lang || this.currentLang();
+      rec.continuous = !!opts.continuous;
+      rec.interimResults = opts.interim !== false;
+      try { rec.maxAlternatives = 1; } catch (e) { /* ignore */ }
+      let finalText = '', interimText = '';
+      const active = () => session === self.session && self.rec === rec;
+      rec.onresult = (ev) => {
+        if (!active()) return;
+        let interim = '';
+        for (let i = ev.resultIndex; i < ev.results.length; i++) {
+          const res = ev.results[i];
+          const txt = (res[0] && res[0].transcript) || '';
+          if (res.isFinal) finalText = (finalText + ' ' + txt).replace(/\s+/g, ' ').trim();
+          else interim += ' ' + txt;
+        }
+        interimText = interim.replace(/\s+/g, ' ').trim();
+        if (opts.onInterim) opts.onInterim(interimText, finalText);
+      };
+      let errored = false;
+      rec.onerror = (ev) => {
+        if (!active()) return;
+        const code = (ev && ev.error) || 'unknown';
+        if (code === 'aborted') return;
+        errored = true;
+        if (opts.onError) opts.onError(code, finalText);
+      };
+      rec.onend = () => {
+        if (!active()) return;
+        self.listening = false; self.rec = null;
+        if (opts.onEnd) opts.onEnd({ final: finalText, interim: interimText, errored: errored });
+      };
+      this.rec = rec; this.listening = true;
+      try { rec.start(); } catch (e) {
+        this.rec = null; this.listening = false;
+        if (opts.onError) opts.onError('start-failed');
+        return false;
+      }
+      return true;
+    },
+    stop() { if (this.rec) { try { this.rec.stop(); } catch (e) { /* ignore */ } } },
+    abort() {
+      this.session++;
+      const r = this.rec; this.rec = null; this.listening = false;
+      if (r) { r.onresult = r.onerror = r.onend = null; try { r.abort(); } catch (e) { /* ignore */ } }
+    }
+  };
+  function asrErrMsg(code) {
+    switch (code) {
+      case 'not-allowed': case 'service-not-allowed': return 'Micro đang bị chặn hoặc chưa được cấp quyền. Hãy cho phép micro trong trình duyệt rồi thử lại (hoặc dùng phần ghi âm bên dưới).';
+      case 'no-speech': return 'Không nghe thấy giọng nói. Hãy nói to, rõ và gần micro hơn rồi thử lại.';
+      case 'audio-capture': return 'Không tìm thấy micro. Kiểm tra thiết bị ghi âm rồi thử lại.';
+      case 'network': return 'Nhận diện giọng nói cần Internet (trình duyệt gửi âm thanh tới máy chủ để nhận dạng). Kiểm tra mạng hoặc dùng phần ghi âm bên dưới.';
+      case 'language-not-supported': return 'Trình duyệt chưa hỗ trợ nhận diện giọng nói tiếng Anh. Hãy thử giọng khác hoặc dùng Chrome/Edge/Safari bản mới.';
+      case 'unsupported': return 'Trình duyệt này chưa hỗ trợ nhận diện giọng nói (Web Speech API). Hãy dùng Chrome, Edge hoặc Safari bản mới; hoặc dùng ghi âm + tự đánh giá bên dưới.';
+      case 'start-failed': return 'Không bắt đầu được nhận diện giọng nói. Hãy thử lại.';
+      default: return 'Nhận diện giọng nói gặp lỗi (' + code + '). Hãy thử lại hoặc dùng phần ghi âm.';
+    }
+  }
+
+  const CONTR_MAP = { s: 'is', re: 'are', ve: 'have', ll: 'will', d: 'would', m: 'am' };
+  function normTokens(text) {
+    let t = String(text == null ? '' : text).toLowerCase().replace(/[\u2018\u2019]/g, "'");
+    t = t.replace(/\blet's\b/g, 'let us').replace(/\bcan't\b/g, 'cannot').replace(/\bwon't\b/g, 'will not').replace(/([a-z]+)n't\b/g, '$1 not');
+    t = t.replace(/\b([a-z]+)'([srevdmll]+)\b/g, (m, base, suf) => CONTR_MAP[suf] ? base + ' ' + CONTR_MAP[suf] : m);
+    t = t.replace(/[^a-z0-9%$]+/g, ' ').trim();
+    return t ? t.split(/\s+/) : [];
+  }
+  function scoreBand(score) {
+    if (score >= 90) return { label: 'Xuất sắc', cls: 'green', tip: 'Rất rõ và tự nhiên! Hãy thử nói nhanh hơn một chút hoặc thêm ý của riêng bạn để thử thách hơn.' };
+    if (score >= 75) return { label: 'Tốt', cls: 'indigo', tip: 'Khá rõ ràng! Nghe lại câu mẫu và thử lại một lần để các từ còn đỏ mượt hơn.' };
+    if (score >= 55) return { label: 'Khá', cls: 'amber', tip: 'Tạm ổn — hãy nghe 🔊 câu mẫu, nói chậm và rõ từng từ tô đỏ rồi thử lại.' };
+    return { label: 'Cần luyện thêm', cls: 'rose', tip: 'Đừng nản! Bấm 🔊 nghe mẫu, đọc chậm từng cụm 2–3 lần rồi thử lại; bạn cũng có thể ghi âm để nghe lại chính mình.' };
+  }
+  function alignWords(target, heard) {
+    const m = target.length, n = heard.length;
+    const dp = [];
+    for (let i = 0; i <= m; i++) { dp.push(new Array(n + 1)); dp[i][0] = i; }
+    for (let j = 0; j <= n; j++) dp[0][j] = j;
+    for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) {
+      const cost = target[i - 1] === heard[j - 1] ? 0 : 1;
+      dp[i][j] = Math.min(dp[i - 1][j - 1] + cost, dp[i - 1][j] + 1, dp[i][j - 1] + 1);
+    }
+    const tags = [], extras = []; let i = m, j = n, matched = 0, subs = 0, dels = 0, ins = 0;
+    while (i > 0 || j > 0) {
+      if (i > 0 && j > 0 && dp[i][j] === dp[i - 1][j - 1] + (target[i - 1] === heard[j - 1] ? 0 : 1)) {
+        if (target[i - 1] === heard[j - 1]) { matched++; tags.push({ w: target[i - 1], ok: true }); }
+        else { subs++; tags.push({ w: target[i - 1], ok: false, sub: true }); }
+        i--; j--;
+      } else if (i > 0 && dp[i][j] === dp[i - 1][j] + 1) { dels++; tags.push({ w: target[i - 1], ok: false, miss: true }); i--; }
+      else { ins++; extras.push(heard[j - 1]); j--; }
+    }
+    tags.reverse(); extras.reverse();
+    return { tags: tags, extras: extras, dist: dp[m][n], matched: matched, subs: subs, dels: dels, ins: ins };
+  }
+  function scorePhrase(target, transcript) {
+    const tw = normTokens(target), hw = normTokens(transcript);
+    const al = alignWords(tw, hw);
+    let score = 0;
+    if (tw.length && hw.length) score = Math.round(100 * Math.max(0, 1 - al.dist / Math.max(tw.length, hw.length)));
+    score = Math.max(0, Math.min(100, score));
+    return { score: score, band: scoreBand(score), matched: al.matched, total: tw.length, heard: hw.length, tags: al.tags, extras: al.extras, subs: al.subs, dels: al.dels, ins: al.ins };
+  }
+  function stemMatch(a, b) {
+    if (a === b) return true;
+    if (/^\d/.test(a) || /^\d/.test(b)) return false;
+    if (a.length >= 5 && b.length >= 5) return a.slice(0, 5) === b.slice(0, 5);
+    return false;
+  }
+  function containsTerm(hw, termTokens) {
+    if (!termTokens.length || termTokens.length > hw.length) return false;
+    for (let i = 0; i + termTokens.length <= hw.length; i++) {
+      let ok = true;
+      for (let j = 0; j < termTokens.length; j++) { if (!stemMatch(hw[i + j], termTokens[j])) { ok = false; break; } }
+      if (ok) return true;
+    }
+    return false;
+  }
+  const FREE_STOP = { the: 1, and: 1, you: 1, your: 1, that: 1, with: 1, this: 1, have: 1, for: 1, are: 1, was: 1, will: 1, can: 1, but: 1, about: 1, from: 1, they: 1, them: 1, then: 1, than: 1, what: 1, when: 1, where: 1, which: 1, would: 1, could: 1, should: 1, there: 1, their: 1, been: 1, into: 1, more: 1, very: 1, just: 1, like: 1, some: 1, make: 1, need: 1, also: 1, here: 1, don: 1, now: 1, how: 1, who: 1, why: 1, our: 1, out: 1, all: 1, any: 1, not: 1, too: 1, its: 1 };
+  function autoKeyTerms(sample) {
+    const out = []; const seen = {};
+    normTokens(sample).forEach((w) => { if (w.length > 3 && !FREE_STOP[w] && !seen[w] && out.length < 10) { seen[w] = 1; out.push(w); } });
+    return out;
+  }
+  function scoreFree(sample, transcript, rubric, seconds) {
+    rubric = rubric || {};
+    const clean = String(transcript || '').replace(/\s+/g, ' ').trim();
+    const hw = normTokens(clean);
+    const words = hw.length, sec = Math.max(0, Number(seconds) || 0);
+    const effSec = sec > 0 ? sec : Math.round(words / 1.8); // chấm chữ đã gõ (không có thời lượng) → ước lượng ~108 từ/phút
+    const wpm = effSec > 0 ? Math.round(words / effSec * 60) : 0;
+    const minSec = Number(rubric.minSec) || 45;
+    const terms = (rubric.keyTerms && rubric.keyTerms.length ? rubric.keyTerms : autoKeyTerms(sample)).map((t) => Array.isArray(t) ? t : [t]);
+    const termData = terms.map((alts) => ({ label: alts[0], alts: alts, ok: false }));
+    termData.forEach((td) => { td.ok = td.alts.some((a) => containsTerm(hw, normTokens(a))); });
+    const used = termData.filter((t) => t.ok).map((t) => t.label);
+    const missing = termData.filter((t) => !t.ok).map((t) => t.label);
+    const fillers = hw.filter((w) => /^(um+|uh+|er+|erm+|ah+|hmm+|mhm+)$/.test(w)).length;
+    let repeats = 0;
+    for (let i = 1; i < hw.length; i++) { if (hw[i] === hw[i - 1] && !/^\d+$/.test(hw[i])) repeats++; }
+    let fluency = 0;
+    if (words > 0) {
+      if (wpm >= 75 && wpm <= 165) fluency = 100;
+      else if (wpm < 75) fluency = Math.max(25, Math.round(wpm / 75 * 100));
+      else fluency = Math.max(45, Math.round(165 / wpm * 100));
+    }
+    const covPct = termData.length ? used.length / termData.length : 0;
+    const lenRatio = Math.min(1, effSec / minSec);
+    const fillerPenalty = Math.min(18, fillers * 3 + repeats * 2);
+    let score = 0;
+    if (words > 0) score = Math.round(0.45 * fluency + 0.35 * covPct * 100 + 0.20 * lenRatio * 100) - fillerPenalty;
+    score = Math.max(0, Math.min(100, score));
+    const band = scoreBand(score);
+    let tip;
+    if (words < 12) tip = 'Bạn mới nói được vài từ. Hãy bám vào các từ khóa gợi ý bên dưới và nói thành câu hoàn chỉnh trong ' + minSec + '+ giây nhé.';
+    else if (covPct < 0.5) tip = 'Hãy đưa thêm các từ khóa còn thiếu vào câu trả lời — chúng giúp người nghe nắm đúng ý bạn nhanh hơn.';
+    else if (wpm > 0 && wpm < 70) tip = 'Tốc độ hơi chậm (' + wpm + ' từ/phút). Nói chậm mà rõ là tốt khi mới luyện; hãy thử nói thành từng cụm liền mạch hơn để đạt 80–130 từ/phút.';
+    else if (wpm > 170) tip = 'Bạn nói khá nhanh (' + wpm + ' từ/phút). Hãy ngắt câu rõ ràng và nhấn từ khóa để người nghe dễ theo kịp.';
+    else if (fillers > 2 || repeats > 1) tip = 'Bạn dùng khá nhiều từ đệm/lặp từ. Hãy thay “um/uh” bằng một khoảng dừng ngắn — nghe chuyên nghiệp hơn nhiều.';
+    else if (sec > 0 && sec < minSec) tip = 'Hãy nói thêm một chút để đủ ' + minSec + ' giây: thêm ví dụ hoặc lý do cho ý của bạn.';
+    else tip = 'Trôi chảy và đủ ý! Hãy thử diễn đạt lại bằng từ ngữ của riêng bạn thay vì học thuộc bài mẫu.';
+    return {
+      score: score, band: band, words: words, seconds: sec, wpm: wpm, fluency: fluency, coverage: Math.round(covPct * 100),
+      length: Math.round(lenRatio * 100), fillerPenalty: fillerPenalty, fillers: fillers, repeats: repeats,
+      usedTerms: used, missingTerms: missing, totalTerms: termData.length, keyTerms: termData.map((t) => t.label), tip: tip
+    };
+  }
 
   /* ------------------------------------------------------------------------
      Từ vựng & SRS
@@ -629,31 +823,54 @@
   /* ------------------------------------------------------------------------
      Bộ câu hỏi chuẩn hoá cho Runner
      ------------------------------------------------------------------------ */
+  /* Trộn phương án theo seed cố định cho từng câu: phân bố đáp án A/B/C/D cân bằng hơn
+     (dữ liệu gốc bị lệch mạnh về một vài vị trí), nhưng vẫn ổn định giữa các lần làm. */
+  function hashStr(s) { let h = 2166136261; s = String(s || ''); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  /* Muối trộn riêng cho từng nhóm câu (tìm bằng bal_search để phân bố A/B/C/D gần cân bằng nhất
+     trên toàn bộ ngân hàng câu hỏi hiện tại; vẫn cố định theo ref nên mỗi câu luôn ra cùng thứ tự). */
+  const OPT_SALT = { p2: 3, p5: 868, gq: 372, ls: 15, p6: 26, p7: 83 };
+  function balancedOpts(ref, opts, a) {
+    const arr = (opts || []).slice();
+    if (arr.length < 2) return { opts: arr, a: a };
+    const key = String(ref).split(/[:\-]/)[0];
+    const salt = OPT_SALT[key] != null ? OPT_SALT[key] : 17;
+    const order = shuffled(arr.map((_, i) => i), (hashStr(ref) % 100000) + salt);
+    return { opts: order.map((i) => arr[i]), a: order.indexOf(a) };
+  }
   function qFromP2(q) {
+    const o = balancedOpts('p2:' + q.id, q.opts, q.a);
     return {
-      ref: q.id, src: 'Part 2', tag: 'part2', prompt: q.q, p2: true, opts: q.opts.slice(), a: q.a, e: q.e,
-      audioSeq: [{ text: q.q, pitch: 0.95, pause: 450 }].concat(q.opts.map((o, i) => ({ text: LETTERS[i] + '. ' + o, pause: i < q.opts.length - 1 ? 360 : 120 })))
+      ref: q.id, src: 'Part 2', tag: 'part2', prompt: q.q, p2: true, opts: o.opts, a: o.a, e: q.e,
+      audioSeq: [{ text: q.q, pitch: 0.95, pause: 450 }].concat(o.opts.map((t, i) => ({ text: LETTERS[i] + '. ' + t, pause: i < o.opts.length - 1 ? 360 : 120 })))
     };
   }
-  function qFromP5(q) { return { ref: 'p5-' + q.id, src: 'Part 5', tag: q.tag, prompt: q.q, opts: q.opts.slice(), a: q.a, e: q.e }; }
-  function qFromGrammar(g, i) { const q = g.quiz[i]; return { ref: 'gq-' + g.id + '-' + i, src: 'Ngữ pháp', tag: g.tag, prompt: q.q, opts: q.opts.slice(), a: q.a, e: q.e }; }
+  function qFromP5(q) { const o = balancedOpts('p5:' + q.id, q.opts, q.a); return { ref: 'p5-' + q.id, src: 'Part 5', tag: q.tag, prompt: q.q, opts: o.opts, a: o.a, e: q.e }; }
+  function qFromGrammar(g, i) { const q = g.quiz[i]; const o = balancedOpts('gq:' + g.id + ':' + i, q.opts, q.a); return { ref: 'gq-' + g.id + '-' + i, src: 'Ngữ pháp', tag: g.tag, prompt: q.q, opts: o.opts, a: o.a, e: q.e }; }
   function qsFromListening(l) {
     const seq = l.lines
       ? l.lines.map((ln) => ({ text: ln[1], voice: /^w/i.test(ln[0]) ? 'female' : 'male', pause: 420 }))
       : [{ text: l.text, voice: 'any', pause: 200 }];
     const transcript = l.lines ? l.lines.map((ln) => ({ spk: ln[0], text: ln[1] })) : [{ spk: '', text: l.text }];
-    return l.questions.map((sq, i) => ({
-      ref: 'ls-' + l.id + '-' + i, src: 'Part ' + l.part, tag: 'listening', prompt: sq.q, opts: sq.opts.slice(), a: sq.a, e: sq.e,
-      audio: { seq: seq, transcript: transcript, title: l.title, scene: l.scene, group: l.id }, keyVocab: l.keyVocab
-    }));
+    return l.questions.map((sq, i) => {
+      const ref = 'ls-' + l.id + '-' + i;
+      const o = balancedOpts(ref, sq.opts, sq.a);
+      return {
+        ref: ref, src: 'Part ' + l.part, tag: 'listening', prompt: sq.q, opts: o.opts, a: o.a, e: sq.e,
+        audio: { seq: seq, transcript: transcript, title: l.title, scene: l.scene, group: l.id }, keyVocab: l.keyVocab
+      };
+    });
   }
   function qFromP6(p, b) {
-    return { ref: 'p6-' + p.id.replace(/^p6-/, '') + '-' + b.n, src: 'Part 6', tag: 'part6', prompt: 'Chọn đáp án đúng nhất cho chỗ trống (' + b.n + ').', opts: b.opts.slice(), a: b.a, e: b.e, context: [{ label: p.kind + ' · ' + p.title, text: p.text, blank: b.n }] };
+    const ref = 'p6-' + p.id.replace(/^p6-/, '') + '-' + b.n;
+    const o = balancedOpts(ref, b.opts, b.a);
+    return { ref: ref, src: 'Part 6', tag: 'part6', prompt: 'Chọn đáp án đúng nhất cho chỗ trống (' + b.n + ').', opts: o.opts, a: o.a, e: b.e, context: [{ label: p.kind + ' · ' + p.title, text: p.text, blank: b.n }] };
   }
   function qFromP7(p, i) {
     const sq = p.questions[i];
+    const ref = 'p7-' + p.id.replace(/^p7-/, '') + '-' + i;
+    const o = balancedOpts(ref, sq.opts, sq.a);
     const docs = p.docs.map((d, di) => ({ label: d.label || (p.docs.length > 1 ? 'Tài liệu ' + (di + 1) : p.kind), text: d.text }));
-    return { ref: 'p7-' + p.id.replace(/^p7-/, '') + '-' + i, src: 'Part 7', tag: 'part7', prompt: sq.q, opts: sq.opts.slice(), a: sq.a, e: sq.e, context: docs };
+    return { ref: ref, src: 'Part 7', tag: 'part7', prompt: sq.q, opts: o.opts, a: o.a, e: sq.e, context: docs };
   }
   function qFromVocabWord(si, wi, dir) {
     const w = WORDS_BY_SET[si][wi];
@@ -851,7 +1068,7 @@
       add('vocab', '🔁', 'Ôn từ đến hạn (SRS)', 'Chốt lại những từ hay quên', 10, r('#/vocab/review', 'vocab'));
       add('errors', '📓', 'Đọc lại sổ lỗi', 'Những bài học quan trọng nhất của bạn', 10, r('#/errors', 'errors'));
       add('test', '🎓', 'Bài tổng kết 15 câu', 'Kiểm tra nhẹ nhàng cuối hành trình', 15, r('#/run/test/final/90', 'test'));
-      add('comm', '✍️', 'Viết cam kết & kế hoạch sau khóa', 'Nhìn lại 90 ngày và đặt mục tiêu tiếp theo', 10, writingTask(12));
+      add('comm', '✍️', 'Viết cam kết & kế hoạch sau khóa', 'Nhìn lại 90 ngày và đặt mục tiêu tiếp theo (viết vào sổ tay hoặc ghi chú điện thoại)', 10, null, { manual: true });
       add('plan', '🎉', 'Tự thưởng cho bản thân!', 'Bạn đã hoàn thành 90 ngày học đều đặn', 5, null, { manual: true });
       return { meta: meta, phase: phaseOf(d), week: week, tasks: tasks, row: row };
     }
@@ -1795,6 +2012,38 @@
     };
   }
 
+  const ASR_LANGS = [['en-US', '🇺🇸 Tiếng Anh – Mỹ (en-US)'], ['en-GB', '🇬🇧 Tiếng Anh – Anh (en-GB)'], ['en-AU', '🇦🇺 Tiếng Anh – Úc (en-AU)']];
+  function speakScoreChips(rec) {
+    let h = '';
+    if (rec && rec.free && typeof rec.free.score === 'number') h += '<span class="pill pill-indigo">🎯 Nói tự do: ' + rec.free.score + '/100</span>';
+    const ph = (rec && rec.phrases) || {};
+    const vals = Object.keys(ph).map((k) => ph[k] && ph[k].score).filter((v) => typeof v === 'number');
+    if (vals.length) h += '<span class="pill pill-violet">🎤 Câu mẫu tốt nhất: ' + Math.max.apply(null, vals) + '/100</span>';
+    return h;
+  }
+  function phraseResultHTML(r, heardRaw) {
+    const words = r.tags.map((t) => '<span class="' + (t.ok ? 'ok' : 'miss') + '">' + esc(t.w) + '</span>').join(' ');
+    const extra = r.extras && r.extras.length ? '<div class="asr-extra">Từ thêm (chưa có trong câu mẫu): ' + r.extras.map((w) => '<span>' + esc(w) + '</span>').join(' ') + '</div>' : '';
+    return '<div class="asr-head"><span class="score-pill ' + r.band.cls + '">' + r.score + '/100</span><b>' + r.band.label + '</b><span class="asr-meta">Khớp ' + r.matched + '/' + r.total + ' từ</span></div>' +
+      '<div class="asr-words" aria-label="So sánh từng từ với câu mẫu">' + words + '</div>' + extra +
+      '<div class="asr-heard">Trình duyệt nghe được: “' + esc(heardRaw) + '”</div>' +
+      '<p class="asr-tip">' + esc(r.band.tip) + '</p>';
+  }
+  function freeResultHTML(r) {
+    const m = (icon, label, pct, sub) => '<div class="asr-metric"><div class="asr-metric-top"><span>' + icon + ' ' + label + '</span><b>' + pct + '%</b></div><div class="bar"><div class="bar-fill ' + (pct >= 80 ? 'green' : pct >= 55 ? 'amber' : 'rose') + '" style="width:' + Math.max(0, Math.min(100, pct)) + '%"></div></div><span class="asr-metric-sub">' + esc(sub) + '</span></div>';
+    const used = (r.usedTerms || []).map((t) => '<span class="term-chip ok">✓ ' + esc(t) + '</span>').join(' ');
+    const missing = (r.missingTerms || []).map((t) => '<span class="term-chip miss">+ ' + esc(t) + '</span>').join(' ');
+    const secTxt = r.seconds ? fmtClock(r.seconds) : 'chưa ghi âm';
+    return '<div class="asr-head"><span class="score-pill ' + (r.band ? r.band.cls : 'indigo') + '">' + r.score + '/100</span><b>' + esc(r.band ? r.band.label : '') + '</b><span class="asr-meta">' + r.words + ' từ · ' + secTxt + (r.wpm ? ' · ' + r.wpm + ' từ/phút' : '') + '</span></div>' +
+      '<div class="asr-metrics">' +
+        m('🗣️', 'Trôi chảy', r.fluency, r.wpm ? r.wpm + ' từ/phút (tốt: 80–130)' : 'chấm theo chữ đã gõ') +
+        m('📌', 'Ý chính', r.coverage, (r.usedTerms || []).length + '/' + (r.totalTerms || 0) + ' từ khóa') +
+        m('⏱️', 'Thời lượng', r.length, secTxt + ' / mục tiêu') +
+      '</div>' +
+      (r.totalTerms ? '<div class="asr-terms"><div class="asr-terms-lbl">Từ khóa nên có <span>(xanh: đã dùng · xám: nên thêm)</span></div><div class="term-list">' + (used ? used + ' ' : '') + missing + '</div></div>' : '') +
+      (r.fillers || r.repeats ? '<div class="asr-note">Từ đệm: ' + r.fillers + ' · Lặp từ: ' + r.repeats + ' (trừ ' + (r.fillerPenalty || 0) + ' điểm)</div>' : '') +
+      '<p class="asr-tip">' + esc(r.tip || '') + '</p>';
+  }
   function viewSpeak(parts, qs) {
     const id = Math.max(1, Math.min(SCEN.length, Number(parts[1]) || 1));
     const sc = SCEN[id - 1];
@@ -1803,25 +2052,44 @@
     const isTaskDone = showTaskBar && taskDone(taskDay, taskKey);
     const rec = state.speaking[id] || {};
     const isDone = !!rec.done;
+    const asrOk = ASR.supported();
+    const rubric = SPEAK_RUBRICS[id] || {};
+    const freeRec = rec.free || null;
+    const curLang = state.settings.asrLang || 'en-US';
     const html =
       '<div class="wrap">' +
         (showTaskBar ? '<div class="notice ' + (isTaskDone ? 'notice-green' : 'notice-indigo') + ' task-bar"><span>' + (isTaskDone ? '✅ Đã ghi nhận hoạt động “Giao tiếp” cho Ngày ' + taskDay + '.' : '🗣️ Hoạt động Ngày ' + taskDay + ': luyện nói tình huống này 45–60 giây và ghi âm lại (nếu được).') + '</span>' + (isTaskDone ? '' : '<span class="pill pill-indigo">Hoàn thành bên dưới nhé</span>') + '</div>' : '') +
         '<div class="card speak-head">' +
           '<div class="eyebrow">Luyện nói · Tình huống ' + id + '/' + SCEN.length + '</div>' +
-          '<div class="speak-title"><span class="speak-emoji">' + sc.icon + '</span><div><h1 class="page-title">' + esc(sc.title) + '</h1><div class="chips-row"><span class="pill pill-violet">Trình độ ' + esc(sc.level) + '</span><span class="pill pill-slate">' + esc(sc.context) + '</span>' + (isDone ? '<span class="pill pill-green">✓ Đã luyện ' + (rec.at ? fmtDT(rec.at) : '') + '</span>' : '') + '</div></div></div>' +
+          '<div class="speak-title"><span class="speak-emoji">' + sc.icon + '</span><div><h1 class="page-title">' + esc(sc.title) + '</h1><div class="chips-row"><span class="pill pill-violet">Trình độ ' + esc(sc.level) + '</span><span class="pill pill-slate">' + esc(sc.context) + '</span>' + (isDone ? '<span class="pill pill-green">✓ Đã luyện ' + (rec.at ? fmtDT(rec.at) : '') + '</span>' : '') + speakScoreChips(rec) + '</div></div></div>' +
           '<div class="tip-box"><b>💡 Mẹo:</b> ' + esc(sc.tip) + '</div>' +
         '</div>' +
         '<div class="card">' +
-          '<div class="card-head"><div><h2 class="card-title">🗂️ Cụm từ hữu ích</h2><p class="muted">Bấm 🔊 để nghe từng câu, hoặc nghe cả đoạn rồi nhắc lại (shadowing).</p></div><button class="btn btn-soft btn-sm" data-act="say-all">🔊 Nghe tất cả</button></div>' +
-          '<ul class="phrase-list">' + sc.phrases.map((p, i) => '<li><div class="phrase-main"><b>' + esc(p[0]) + '</b><span>' + esc(p[1]) + '</span></div><button class="icon-btn say" data-act="say" data-text="' + esc(p[0]) + '" aria-label="Nghe câu ' + (i + 1) + '">' + ICON.speaker + '</button></li>').join('') + '</ul>' +
+          '<div class="card-head"><div><h2 class="card-title">🗂️ Cụm từ hữu ích</h2><p class="muted">' + (asrOk ? 'Bấm 🔊 để nghe mẫu, rồi bấm 🎤 Nói để được chấm từng từ (shadowing có điểm).' : 'Bấm 🔊 để nghe từng câu, hoặc nghe cả đoạn rồi nhắc lại (shadowing).') + '</p></div><button class="btn btn-soft btn-sm" data-act="say-all">🔊 Nghe tất cả</button></div>' +
+          '<ul class="phrase-list">' + sc.phrases.map((p, i) => '<li class="phrase-row"><div class="phrase-main"><b>' + esc(p[0]) + '</b><span>' + esc(p[1]) + '</span></div><div class="phrase-acts"><button class="icon-btn say" data-act="say" data-text="' + esc(p[0]) + '" aria-label="Nghe câu ' + (i + 1) + '">' + ICON.speaker + '</button>' + (asrOk ? '<button class="btn btn-soft btn-sm phrase-mic" data-act="mic-phrase" data-pi="' + i + '" type="button">🎤 Nói</button>' : '') + '</div><div class="asr-result" data-res="' + i + '" hidden></div></li>').join('') + '</ul>' +
         '</div>' +
         '<div class="card">' +
           '<h2 class="card-title">🎯 Nhiệm vụ của bạn</h2>' +
           '<p class="speak-prompt">' + esc(sc.prompt) + '</p>' +
           '<div class="sample-box"><div class="sample-head"><b>Bài mẫu tham khảo</b><button class="btn btn-ghost btn-sm" data-act="toggle-sample">Xem bài mẫu</button></div><div id="sampleBody" hidden><p class="sample-text">' + esc(sc.sample) + '</p><button class="btn btn-soft btn-sm" data-act="say-sample">🔊 Nghe bài mẫu</button></div></div>' +
         '</div>' +
+        '<div class="card" id="asrCard">' +
+          '<div class="card-head"><div><h2 class="card-title">🎯 Chấm điểm nói bằng nhận diện giọng nói</h2><p class="muted">Bấm 🎤 ở từng cụm từ để chấm độ khớp với câu mẫu, hoặc nói tự do theo đề bài để chấm độ trôi chảy & ý chính. Cách chấm dựa trên lời nói mà trình duyệt nhận dạng được (giống các app luyện nói phổ biến) — không chấm từng âm tiết, nên hãy kết hợp nghe lại bản ghi để tự tin hơn.</p></div>' +
+            (asrOk ? '<label class="asr-lang"><span>Giọng nhận diện</span><select id="asrLang">' + ASR_LANGS.map((l) => '<option value="' + l[0] + '"' + (l[0] === curLang ? ' selected' : '') + '>' + l[1] + '</option>').join('') + '</select></label>' : '') +
+          '</div>' +
+          (!asrOk
+            ? '<div class="asr-unsupported"><b>⚠️ Trình duyệt này chưa hỗ trợ nhận diện giọng nói.</b><p>Hãy mở app bằng <b>Chrome, Edge hoặc Safari bản mới</b> (trên điện thoại/iPhone cũng được) để dùng tính năng chấm điểm nói. Trong lúc chờ, bạn vẫn có thể dùng phần <b>ghi âm + tự đánh giá</b> bên dưới — hoặc luyện thêm với ELSA Speak/YouGlish trong mục Tài nguyên.</p></div>'
+            : '<div class="asr-free">' +
+                '<div class="asr-free-title"><b>🎤 Nói tự do theo đề bài</b><span class="pill pill-slate">Mục tiêu: ' + (rubric.minSec || 45) + '+ giây</span></div>' +
+                '<div class="rec-box"><button class="btn btn-primary btn-lg" id="asrFreeBtn" type="button">🎤 Bắt đầu nói tự do</button><span class="rec-timer" id="asrFreeTimer">0:00</span></div>' +
+                '<div class="asr-live" id="asrLive">Nhấn nút để bắt đầu. Hãy nói tự nhiên theo đề bài trong ' + (rubric.minSec || 45) + '+' + ' giây — không cần học thuộc bài mẫu.</div>' +
+                '<label class="field asr-edit"><span>Bản ghi lời bạn nói (có thể sửa nếu trình duyệt nghe nhầm rồi bấm chấm lại)</span><textarea id="asrText" rows="3" placeholder="Lời nói sẽ hiện ở đây…">' + esc(freeRec && freeRec.transcript ? freeRec.transcript : '') + '</textarea></label>' +
+                '<div class="asr-actions"><button class="btn btn-soft" id="asrScoreBtn" type="button">📊 Chấm điểm bài nói</button><button class="btn btn-ghost btn-sm" id="asrClearBtn" type="button">Xoá bản ghi lời nói</button></div>' +
+                '<div id="asrFreeResult" class="asr-summary">' + (freeRec && typeof freeRec.score === 'number' ? freeResultHTML(freeRec) : '') + '</div>' +
+              '</div>') +
+        '</div>' +
         '<div class="card">' +
-          '<h2 class="card-title">🎙️ Luyện nói & tự đánh giá</h2>' +
+          '<h2 class="card-title">🎙️ Ghi âm & tự đánh giá</h2>' +
           '<p class="muted">Hãy nói to, rõ trong 45–60 giây. Bạn có thể ghi âm để nghe lại (cần cấp quyền micro), hoặc tự nói và tự đánh giá nếu thiết bị không hỗ trợ.</p>' +
           '<div class="rec-box"><button class="btn btn-primary btn-lg" id="recBtn" type="button">🎙 Bắt đầu ghi âm</button><span class="rec-timer" id="recTimer">0:00</span></div>' +
           '<div class="rec-status" id="recStatus">Sẵn sàng khi bạn sẵn sàng! Hít một hơi thật sâu rồi bắt đầu nói nhé.</div>' +
@@ -1842,6 +2110,11 @@
     return {
       top: { title: 'Luyện nói', back: '#/comm' }, active: 'more', html: html,
       bind: function (root) {
+        const saveSpeak = (patch) => {
+          const cur = state.speaking[id] || {};
+          state.speaking[id] = Object.assign({}, cur, patch, { at: new Date().toISOString() });
+          save();
+        };
         $$('[data-act="say"]', root).forEach((b) => b.addEventListener('click', () => say(b.getAttribute('data-text'), b)));
         const sa = $('[data-act="say-all"]', root);
         if (sa) sa.addEventListener('click', () => { sa.classList.add('playing'); speakSeq(sc.phrases.map((p, i) => ({ text: p[0], voice: i % 2 ? 'male' : 'female', pause: 420 }))).then(() => sa.classList.remove('playing'), () => sa.classList.remove('playing')); });
@@ -1853,12 +2126,158 @@
         if (rb) rb.addEventListener('click', () => Rec.toggle());
         const rd = $('#recDel', root);
         if (rd) rd.addEventListener('click', () => { Rec.cleanup(); const wrap = $('#recPlayback', root); if (wrap) wrap.hidden = true; const st = $('#recStatus', root); if (st) st.textContent = 'Đã xoá bản ghi. Bạn có thể ghi âm lại bất cứ lúc nào.'; const tm = $('#recTimer', root); if (tm) tm.textContent = '0:00'; });
+
+        /* --- Nhận diện giọng nói: chọn giọng --- */
+        const langSel = $('#asrLang', root);
+        if (langSel) langSel.addEventListener('change', () => { state.settings.asrLang = langSel.value; save(); });
+
+        const freeBtn = $('#asrFreeBtn', root), freeTimer = $('#asrFreeTimer', root), live = $('#asrLive', root);
+        const taAsr = $('#asrText', root), scoreBtn = $('#asrScoreBtn', root), resBox = $('#asrFreeResult', root), clearAsr = $('#asrClearBtn', root);
+        let freeActive = false, freeStart = 0, freeTick = null, freeMax = null, freeFinal = '', freeInterim = '', freeSession = 0, freeErr = '', freeCurSess = 0;
+        let freeLastSec = (freeRec && freeRec.seconds) || 0;
+        const nowLang = () => (langSel && langSel.value) || state.settings.asrLang || 'en-US';
+        const runFreeScore = () => {
+          const txt = (taAsr && taAsr.value ? taAsr.value : '').replace(/\s+/g, ' ').trim();
+          if (!txt) { toast('Chưa có nội dung để chấm. Hãy nói hoặc gõ lời nói của bạn.', 'err'); return null; }
+          const sec = freeActive && freeStart ? Math.floor((Date.now() - freeStart) / 1000) : freeLastSec;
+          const r = scoreFree(sc.sample, txt, rubric, sec);
+          r.transcript = txt; r.checkedAt = new Date().toISOString();
+          if (resBox) resBox.innerHTML = freeResultHTML(r);
+          saveSpeak({ free: r });
+          return r;
+        };
+        const cancelFreeUI = () => {
+          if (!freeActive && !freeTick && !freeMax) return;
+          freeSession++; freeActive = false;
+          if (freeTick) { clearInterval(freeTick); freeTick = null; }
+          if (freeMax) { clearTimeout(freeMax); freeMax = null; }
+          if (freeBtn) { freeBtn.innerHTML = '🎤 Bắt đầu nói tự do'; freeBtn.classList.remove('recording'); }
+          if (live) { live.classList.remove('err'); live.textContent = 'Đã dừng nghe. Bấm nút để bắt đầu lại.'; }
+        };
+        const finishFree = (payload) => {
+          freeSession++; freeActive = false;
+          try { ASR.abort(); } catch (e) { /* ignore */ }
+          if (freeTick) { clearInterval(freeTick); freeTick = null; }
+          if (freeMax) { clearTimeout(freeMax); freeMax = null; }
+          const sec = freeStart ? Math.floor((Date.now() - freeStart) / 1000) : 0;
+          freeLastSec = sec;
+          if (freeTimer) freeTimer.textContent = fmtClock(sec);
+          if (freeBtn) { freeBtn.innerHTML = '🎤 Nói lại'; freeBtn.classList.remove('recording'); }
+          const txt = ((((payload && payload.final) || freeFinal || '') + ' ' + ((payload && payload.interim) || freeInterim || '')).replace(/\s+/g, ' ')).trim();
+          if (taAsr && txt) taAsr.value = txt;
+          if (!txt) {
+            if (live) { live.classList.add('err'); live.textContent = '⚠️ ' + (freeErr || 'Chưa nghe được nội dung nào. Hãy thử lại gần micro hơn hoặc kiểm tra quyền micro.'); }
+            return;
+          }
+          if (live) { live.classList.remove('err'); live.textContent = '✅ Đã ghi nhận ' + fmtClock(sec) + ' lời nói. Bạn có thể sửa lại chữ bên dưới nếu trình duyệt nghe nhầm rồi bấm “Chấm điểm bài nói”.'; }
+          runFreeScore();
+        };
+        const requestFreeStop = (sess) => {
+          if (!freeActive || sess !== freeSession) return;
+          if (freeBtn) freeBtn.innerHTML = '⏳ Đang chấm…';
+          if (ASR.listening) {
+            ASR.stop();
+            /* Một số trình duyệt không bắn onend sau stop() → chốt kết quả sau 2,5 giây */
+            setTimeout(() => {
+              if (freeActive && sess === freeSession) finishFree({ final: freeFinal, interim: freeInterim, errored: false });
+            }, 2500);
+          } else finishFree({ final: freeFinal, interim: freeInterim, errored: false });
+        };
+        if (freeBtn) freeBtn.addEventListener('click', () => {
+          if (freeActive) { requestFreeStop(freeCurSess || freeSession); return; }
+          if (Rec.active) Rec.stop();
+          stopSpeaking();
+          ASR.abort();
+          $$('.asr-result', root).forEach((el) => { if ($('.asr-listening', el)) { el.hidden = true; el.innerHTML = ''; } });
+          $$('[data-act="mic-phrase"]', root).forEach((b) => { b.classList.remove('recording'); b.innerHTML = '🎤 Nói'; });
+          const sess = ++freeSession; freeCurSess = sess;
+          freeActive = true; freeStart = Date.now(); freeFinal = ''; freeInterim = ''; freeErr = ''; freeLastSec = 0;
+          if (resBox) resBox.innerHTML = '';
+          if (freeBtn) { freeBtn.innerHTML = '⏹ Dừng & chấm điểm'; freeBtn.classList.add('recording'); }
+          if (live) { live.classList.remove('err'); live.textContent = '🎧 Đang nghe… Hãy nói tự nhiên theo đề bài.'; }
+          freeTick = setInterval(() => { if (freeTimer) freeTimer.textContent = fmtClock(Math.floor((Date.now() - freeStart) / 1000)); }, 250);
+          freeMax = setTimeout(() => { if (freeActive && sess === freeSession) requestFreeStop(sess); }, 120000);
+          ASR.start({
+            continuous: true, lang: nowLang(),
+            onInterim: (interim, final) => {
+              if (sess !== freeSession) return;
+              freeInterim = interim; freeFinal = final || freeFinal;
+              const cur = (freeFinal + ' ' + interim).replace(/\s+/g, ' ').trim();
+              if (live) live.textContent = cur || '🎧 Đang nghe… Hãy nói tự nhiên theo đề bài.';
+              if (taAsr) taAsr.value = cur;
+            },
+            onError: (code) => { if (sess !== freeSession) return; freeErr = asrErrMsg(code); finishFree({ final: freeFinal, interim: freeInterim, errored: true }); },
+            onEnd: (p) => { if (sess !== freeSession) return; finishFree(p); }
+          });
+        });
+        if (scoreBtn) scoreBtn.addEventListener('click', runFreeScore);
+        if (clearAsr) clearAsr.addEventListener('click', () => {
+          if (freeActive) { cancelFreeUI(); ASR.abort(); }
+          if (taAsr) taAsr.value = '';
+          freeLastSec = 0;
+          if (resBox) resBox.innerHTML = '';
+          if (live) { live.classList.remove('err'); live.textContent = 'Đã xoá. Bấm nút để bắt đầu lại nhé.'; }
+          const cur = state.speaking[id] || {};
+          if (cur.free) { const next = Object.assign({}, cur); delete next.free; state.speaking[id] = next; save(); }
+        });
+
+        /* --- Nhận diện giọng nói: luyện từng cụm từ (shadowing có điểm) --- */
+        const micBtns = $$('[data-act="mic-phrase"]', root);
+        micBtns.forEach((btn) => btn.addEventListener('click', () => {
+          const pi = Number(btn.getAttribute('data-pi'));
+          const resEl = $('.asr-result[data-res="' + pi + '"]', root);
+          if (btn.classList.contains('recording')) { stopPhrase(); return; }
+          if (Rec.active) Rec.stop();
+          cancelFreeUI();
+          stopSpeaking();
+          ASR.abort();
+          micBtns.forEach((b) => { b.classList.remove('recording'); b.innerHTML = '🎤 Nói'; });
+          $$('.asr-result', root).forEach((el) => { if ($('.asr-listening', el)) { el.hidden = true; el.innerHTML = ''; } });
+          const target = sc.phrases[pi][0];
+          let done = false, maxTimer = null, heardFinal = '';
+          const setRes = (html) => { if (resEl) { resEl.hidden = false; resEl.innerHTML = html; } };
+          const finish = (payload) => {
+            if (done) return; done = true;
+            try { ASR.abort(); } catch (e) { /* ignore */ }
+            if (maxTimer) { clearTimeout(maxTimer); maxTimer = null; }
+            btn.classList.remove('recording'); btn.innerHTML = '🎤 Nói lại';
+            if (payload.errored && !payload.final) { setRes('<div class="asr-err">⚠️ ' + esc(payload.errorMsg || 'Không nhận diện được. Hãy thử lại.') + '</div>'); return; }
+            const txt = String(payload.final || '').replace(/\s+/g, ' ').trim();
+            if (!txt) { setRes('<div class="asr-err">Không nghe thấy nội dung nào. Hãy nói to hơn, gần micro hơn rồi thử lại nhé.</div>'); return; }
+            const r = scorePhrase(target, txt);
+            setRes(phraseResultHTML(r, txt));
+            const cur = state.speaking[id] || {};
+            const ph = Object.assign({}, cur.phrases || {});
+            if (!ph[pi] || r.score > ph[pi].score) { ph[pi] = { score: r.score, at: new Date().toISOString(), heard: txt }; saveSpeak({ phrases: ph }); }
+          };
+          const stopPhrase = () => {
+            if (done) return;
+            btn.innerHTML = '⏳…';
+            try { ASR.stop(); } catch (e) { /* ignore */ }
+            setTimeout(() => { if (!done) finish({ final: heardFinal, errored: false }); }, 2500);
+          };
+          btn.classList.add('recording'); btn.innerHTML = '⏹ Dừng';
+          setRes('<div class="asr-listening">🎧 Đang nghe… Hãy nói to, rõ: <b>' + esc(target) + '</b><div class="asr-interim"></div></div>');
+          maxTimer = setTimeout(() => { if (ASR.listening) stopPhrase(); }, 15000);
+          ASR.start({
+            continuous: false, lang: nowLang(),
+            onInterim: (interim, final) => {
+              heardFinal = final || heardFinal;
+              const el = resEl && $('.asr-interim', resEl); if (el) el.textContent = (heardFinal + ' ' + interim).replace(/\s+/g, ' ').trim();
+            },
+            onError: (code) => { if (done) return; finish({ final: '', errored: true, errorMsg: asrErrMsg(code) }); },
+            onEnd: (p) => finish({ final: p.final || heardFinal, errored: p.errored })
+          });
+        }));
+
         if (rec.checks) { ['ck1', 'ck2', 'ck3'].forEach((k, i) => { const el = $('#' + k, root); if (el) el.checked = !!rec.checks[i]; }); }
         const doneBtn = $('#speakDoneBtn', root);
         if (doneBtn) doneBtn.addEventListener('click', () => {
           const checks = ['ck1', 'ck2', 'ck3'].map((k) => { const el = $('#' + k, root); return !!(el && el.checked); });
           Rec.stop();
-          state.speaking[id] = { done: true, at: new Date().toISOString(), checks: checks };
+          try { ASR.abort(); } catch (e) { /* ignore */ }
+          const cur = state.speaking[id] || {};
+          state.speaking[id] = Object.assign({}, cur, { done: true, at: new Date().toISOString(), checks: checks });
           save();
           toast('🎉 Tuyệt vời! Bạn vừa luyện nói xong tình huống “' + sc.title + '”.', 'ok');
           celebrate(false);
@@ -1867,6 +2286,145 @@
         });
       }
     };
+  }
+
+  /* ------------------------------------------------------------------------
+     Chấm điểm viết tự động: tiêu chí đề bài + bố cục + ngôn ngữ + trình bày
+     ------------------------------------------------------------------------ */
+  function analyzeWriting(text, w) {
+    w = w || {};
+    const raw = String(text || '').replace(/\r\n/g, '\n');
+    const trimmed = raw.trim();
+    const words = countWords(trimmed);
+    const minWords = Number(w.minWords) || 50;
+    const rubric = WRITE_RUBRICS[w.id] || { checks: [] };
+    const paragraphs = trimmed ? trimmed.split(/\n\s*\n/).filter((p) => countWords(p) > 1).length : 0;
+    const nonEmptyLines = trimmed ? trimmed.split('\n').map((l) => l.trim()).filter(Boolean) : [];
+    const isEmail = w.type === 'Email';
+    /* Bảo vệ viết tắt trước khi tách câu / kiểm tra dấu câu */
+    const prot = raw
+      .replace(/\b(a|p)\.m\./gi, '$1m')
+      .replace(/\b(mr|mrs|ms|dr|prof|st|vs|etc|e\.g|i\.e)\./gi, '$1');
+    const body = prot
+      .replace(/^[ \t]*subject[ \t]*:.*$/gim, '')
+      .replace(/^[ \t]*(dear|hi|hello|good (morning|afternoon|evening))[^\n]*$/gim, '')
+      .replace(/^[ \t]*(best regards|kind regards|regards|sincerely|yours sincerely|thanks|thank you|cheers|take care|best)[,!.]?[ \t]*$/gim, '');
+    const sentSegs = body.split(/[.!?]+|\n+/).map((s) => s.replace(/^[\s,;:–-]+|[\s,;:–-]+$/g, '')).filter((s) => countWords(s) >= 2);
+    const sentenceCount = sentSegs.length;
+    const longSentences = sentSegs.filter((s) => countWords(s) > 30).length;
+    const avgSentence = sentenceCount ? Math.round(words / sentenceCount) : 0;
+
+    /* 1) Nội dung: tiêu chí đề bài (70%) + độ dài (30%) */
+    const contentChecks = (rubric.checks || []).map((c) => {
+      let ok = false;
+      try { ok = c.any.some((src) => new RegExp(src, 'i').test(trimmed)); } catch (e) { ok = false; }
+      return { label: c.label, ok: ok, group: 'content' };
+    });
+    const maxWordsM = /\((\d+)\s*[–-]\s*(\d+)\s*từ\)/.exec(w.prompt || '');
+    const maxWords = maxWordsM ? Number(maxWordsM[2]) : 0;
+    let lenPct = words ? Math.round(Math.max(0, Math.min(1, words / minWords)) * 100) : 0;
+    if (words >= minWords && maxWords && words > maxWords * 1.4) lenPct = 85;
+    const rubricPct = contentChecks.length ? Math.round(contentChecks.filter((c) => c.ok).length / contentChecks.length * 100) : (words >= minWords ? 100 : 0);
+    const contentPct = words ? (contentChecks.length ? Math.round(rubricPct * 0.7 + lenPct * 0.3) : lenPct) : 0;
+
+    /* 2) Bố cục */
+    const hasGreeting = /^(dear|hi|hello|good (morning|afternoon|evening))\b/im.test(trimmed);
+    const hasSubject = /(^|\n)\s*subject\s*:/i.test(trimmed);
+    const tail = nonEmptyLines.slice(-2).join(' ');
+    const hasClosing = /(regards|sincerely|thank|questions|contact|cooperation|cheers|take care|best wishes|feel free|look forward|let me know|appreciate)/i.test(tail);
+    const orgChecks = [];
+    if (isEmail) {
+      orgChecks.push({ label: 'Có dòng tiêu đề (Subject:)', ok: hasSubject });
+      orgChecks.push({ label: 'Có lời chào (Dear/Hi/Hello…)', ok: hasGreeting });
+      orgChecks.push({ label: 'Có lời kết / lời kêu gọi rõ ràng', ok: hasClosing });
+      orgChecks.push({ label: 'Chia đoạn rõ ràng (ít nhất 2 đoạn)', ok: paragraphs >= 2 });
+    } else if (w.type === 'Thông báo') {
+      orgChecks.push({ label: 'Có tiêu đề ngắn gọn ở dòng đầu', ok: nonEmptyLines.length > 0 && countWords(nonEmptyLines[0]) <= 10 && !/[.!?]$/.test(nonEmptyLines[0]) });
+      orgChecks.push({ label: 'Nêu rõ đối tượng / yêu cầu', ok: /(all employees|employees|staff|everyone|required|must|please)/i.test(trimmed) });
+      orgChecks.push({ label: 'Có lời kết / thông tin liên hệ', ok: hasClosing });
+      orgChecks.push({ label: 'Chia đoạn rõ ràng (ít nhất 2 đoạn)', ok: paragraphs >= 2 });
+    } else {
+      orgChecks.push({ label: 'Có lời chào mở đầu (Hi/Hello/Dear…)', ok: hasGreeting });
+      orgChecks.push({ label: 'Có lời cảm ơn / kết thúc', ok: hasClosing });
+      orgChecks.push({ label: 'Có ít nhất 2 câu hoàn chỉnh', ok: sentenceCount >= 2 });
+      orgChecks.push({ label: 'Câu không quá dài (≤ 30 từ)', ok: sentenceCount > 0 && longSentences === 0 });
+    }
+    const linkers = (trimmed.match(/\b(however|therefore|moreover|in addition|furthermore|first(ly)?|second(ly)?|finally|because|so that|as a result|for example|please|feel free|could you|would you|look forward to|appreciate|let me know)\b/gi) || []).length;
+    orgChecks.push({ label: 'Dùng từ nối / cụm từ lịch sự đa dạng (≥ 2)', ok: linkers >= 2 });
+    const orgPct = Math.round(orgChecks.filter((c) => c.ok).length / orgChecks.length * 100);
+
+    /* 3) Ngôn ngữ */
+    const issues = [];
+    let langPenalty = 0;
+    const bodyNoSubject = prot.replace(/^[ \t]*subject[ \t]*:.*$/gim, '');
+    const lowerI = (bodyNoSubject.match(/(^|[\s(])i(?=[\s.,!?;:)'"]|$)/g) || []).length;
+    const caseSegs = (body.replace(/\n+/g, '. ').match(/[^.!?]+/g) || []).map((s) => s.trim()).filter((s) => /[A-Za-z]/.test(s));
+    const lowerStarts = [];
+    caseSegs.forEach((s) => { if (/^[a-z]/.test(s) && !/^(http|www|e\.g|i\.e)/.test(s)) lowerStarts.push(s.split(/\s+/).slice(0, 4).join(' ')); });
+    const repeatMatches = trimmed.match(/\b([a-z]{2,})\s+\1\b/gi) || [];
+    const aposMatches = trimmed.match(/\b(dont|doesnt|didnt|cant|couldnt|wont|wouldnt|shouldnt|isnt|arent|wasnt|werent|havent|hasnt|hadnt|im|ive|youre|youve|theyre|weve|thats|lets)\b/g) || [];
+    const informal = trimmed.match(/\b(gonna|wanna|gotta|kinda|sorta|stuff)\b/gi) || [];
+    const toneChars = (trimmed.toLowerCase().match(/[áàảãạắằẳẵặấầẩẫậéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]/g) || []).length;
+    const hasViet = /[ăâđêôơư]/.test(trimmed.toLowerCase()) || toneChars >= 3;
+    if (lowerI) { langPenalty += Math.min(12, lowerI * 4); issues.push({ sev: 'warn', msg: 'Đại từ “I” phải viết hoa (' + lowerI + ' chỗ đang viết thường).' }); }
+    if (lowerStarts.length) { langPenalty += Math.min(12, lowerStarts.length * 4); issues.push({ sev: 'warn', msg: 'Có câu bắt đầu bằng chữ thường: “' + lowerStarts.slice(0, 2).join('”, “') + '”. Hãy viết hoa chữ đầu câu.' }); }
+    if (repeatMatches.length) {
+      langPenalty += Math.min(8, repeatMatches.length * 4);
+      const uniqR = []; repeatMatches.forEach((x) => { const t = x.toLowerCase(); if (uniqR.indexOf(t) < 0) uniqR.push(t); });
+      issues.push({ sev: 'warn', msg: 'Lặp từ liền nhau: ' + uniqR.slice(0, 3).join(', ') + '.' });
+    }
+    if (aposMatches.length) {
+      langPenalty += Math.min(9, aposMatches.length * 3);
+      const uniqA = []; aposMatches.forEach((x) => { if (uniqA.indexOf(x) < 0) uniqA.push(x); });
+      issues.push({ sev: 'warn', msg: 'Thiếu dấu nháy trong từ rút gọn: ' + uniqA.slice(0, 4).join(', ') + ' → thêm dấu \' (hoặc viết đầy đủ: do not, I am…).' });
+    }
+    if (informal.length) {
+      langPenalty += Math.min(8, informal.length * 4);
+      const uniqI = []; informal.forEach((x) => { const t = x.toLowerCase(); if (uniqI.indexOf(t) < 0) uniqI.push(t); });
+      issues.push({ sev: 'warn', msg: 'Từ quá thân mật trong văn bản công việc: ' + uniqI.join(', ') + ' → dùng từ trang trọng hơn.' });
+    }
+    if (hasViet) { langPenalty += 15; issues.push({ sev: 'err', msg: 'Bài có chứa ký tự tiếng Việt. Hãy viết hoàn toàn bằng tiếng Anh.' }); }
+    if (longSentences) { langPenalty += Math.min(9, longSentences * 3); issues.push({ sev: 'warn', msg: longSentences + ' câu dài hơn 30 từ — hãy tách thành 2 câu ngắn cho dễ đọc.' }); }
+    const langScore = words < 5 ? 0 : Math.max(0, 100 - langPenalty);
+
+    /* 4) Trình bày */
+    let mechPenalty = 0;
+    const mechSrc = bodyNoSubject.replace(/https?:\/\/\S+|\S+@\S+/g, ' ');
+    const noSpace = mechSrc.match(/[,;:!?][A-Za-z]|\.(?=[A-Za-z])/g) || [];
+    const beforePunct = mechSrc.match(/[ \t]+[,.;:!?]/g) || [];
+    const dblSpace = mechSrc.match(/[^\n ][ ]{2,}[^\n ]/g) || [];
+    const endsOk = /[.!?)]\s*$/.test(trimmed) || /(regards|sincerely|thanks|thank you|cheers|take care|best)[,!.]?\s*\n+\s*[A-Za-z][A-Za-z .'-]{0,40}$/i.test(trimmed) || w.type === 'Tin nhắn' || w.type === 'Thông báo';
+    if (noSpace.length) { mechPenalty += Math.min(12, noSpace.length * 4); issues.push({ sev: 'warn', msg: 'Thiếu khoảng trắng sau dấu câu: ' + noSpace.slice(0, 4).map((m) => '“…' + m + '…”').join(', ') + '.' }); }
+    if (beforePunct.length) { mechPenalty += Math.min(8, beforePunct.length * 3); issues.push({ sev: 'warn', msg: 'Có khoảng trắng thừa trước dấu câu (' + beforePunct.length + ' chỗ).' }); }
+    if (dblSpace.length) { mechPenalty += Math.min(4, dblSpace.length * 2); issues.push({ sev: 'warn', msg: 'Có ' + dblSpace.length + ' chỗ dùng 2 dấu cách liền nhau.' }); }
+    if (words >= 5 && !endsOk) { mechPenalty += 6; issues.push({ sev: 'warn', msg: 'Cuối bài chưa có dấu câu hoặc lời ký tên rõ ràng.' }); }
+    const mechScore = words < 5 ? 0 : Math.max(0, 100 - mechPenalty);
+    if (words > 0 && words < minWords) issues.unshift({ sev: 'warn', msg: 'Bài mới có ' + words + ' từ, chưa đạt tối thiểu ' + minWords + ' từ. Hãy thêm 1–2 ý hoặc ví dụ cụ thể.' });
+    if (words > 0 && maxWords && words > maxWords * 1.25) issues.push({ sev: 'warn', msg: 'Bài dài (' + words + ' từ) so với khuyến nghị ' + minWords + '–' + maxWords + ' từ. Email công việc nên ngắn gọn, đi thẳng vào ý.' });
+
+    const total = words ? Math.max(0, Math.min(100, Math.round(0.35 * contentPct + 0.25 * orgPct + 0.25 * langScore + 0.15 * mechScore))) : 0;
+    const band = total >= 85 ? { label: 'Rất tốt', cls: 'green' } : total >= 70 ? { label: 'Tốt', cls: 'indigo' } : total >= 55 ? { label: 'Khá — cần chỉnh vài điểm', cls: 'amber' } : { label: 'Cần cải thiện', cls: 'rose' };
+    const checks = [{ label: 'Đủ độ dài tối thiểu (' + minWords + '+ từ)', ok: words >= minWords, group: 'content' }].concat(contentChecks, orgChecks);
+    return {
+      words: words, chars: trimmed.length, minWords: minWords, maxWords: maxWords, sentences: sentenceCount, paragraphs: paragraphs,
+      avgSentence: avgSentence, longSentences: longSentences, linkers: linkers, total: total, band: band,
+      scores: { content: contentPct, organization: orgPct, language: Math.round(langScore), mechanics: Math.round(mechScore) },
+      checks: checks, issues: issues
+    };
+  }
+  function writeEmptyHTML() {
+    return '<div class="wr-empty"><b>✍️ Viết vài câu để nhận góp ý tự động</b><span>App sẽ chấm theo 4 tiêu chí: Nội dung (đủ ý theo đề), Bố cục (mở đầu – thân – kết), Ngôn ngữ (lỗi thường gặp) và Trình bày (dấu câu, khoảng trắng) — cập nhật ngay khi bạn gõ.</span></div>';
+  }
+  function writingFeedbackHTML(a, w) {
+    const sub = (label, val) => '<div class="wr-sub"><div class="wr-sub-top"><span>' + label + '</span><b>' + val + '%</b></div><div class="bar"><div class="bar-fill ' + (val >= 80 ? 'green' : val >= 55 ? 'amber' : 'rose') + '" style="width:' + val + '%"></div></div></div>';
+    const checks = a.checks.map((c) => '<li class="' + (c.ok ? 'ok' : 'bad') + '">' + (c.ok ? '✅' : '⚠️') + ' <span>' + esc(c.label) + '</span></li>').join('');
+    const issues = a.issues.length
+      ? '<div class="wr-issues"><b>🔧 Gợi ý chỉnh sửa</b><ul>' + a.issues.map((i) => '<li class="' + (i.sev || 'warn') + '">' + esc(i.msg) + '</li>').join('') + '</ul></div>'
+      : '<div class="wr-good">🎉 Không phát hiện lỗi cơ bản nào. Hãy so với bài mẫu để học thêm cách diễn đạt tự nhiên hơn nhé!</div>';
+    return '<div class="wr-head"><div class="wr-score ' + a.band.cls + '"><b>' + a.total + '</b><span>/100</span></div><div class="wr-head-main"><b>' + esc(a.band.label) + '</b><span>' + a.words + ' từ · ' + a.sentences + ' câu · ' + a.paragraphs + ' đoạn' + (a.avgSentence ? ' · ' + a.avgSentence + ' từ/câu' : '') + (a.linkers ? ' · ' + a.linkers + ' từ nối/cụm lịch sự' : '') + '</span></div></div>' +
+      '<div class="wr-subs">' + sub('📌 Nội dung', a.scores.content) + sub('🧭 Bố cục', a.scores.organization) + sub('🔤 Ngôn ngữ', a.scores.language) + sub('✍️ Trình bày', a.scores.mechanics) + '</div>' +
+      '<ul class="wr-checks">' + checks + '</ul>' + issues +
+      '<p class="wr-note">Chấm tự động bằng bộ tiêu chí của đề + kiểm tra quy tắc cơ bản (mô hình tham khảo từ các app luyện viết như Write &amp; Improve, Grammarly). Không thay thế người chấm — hãy dùng thêm Write &amp; Improve (Cambridge) ở mục Tài nguyên nếu muốn góp ý ngữ pháp chuyên sâu.</p>';
   }
 
   function viewWrite(parts, qs) {
@@ -1884,7 +2442,7 @@
         '<div class="card write-head">' +
           '<div class="eyebrow">Luyện viết · Tuần ' + w.week + ' · Bài ' + id + '/' + WRITING.length + '</div>' +
           '<h1 class="page-title">' + esc(w.title) + '</h1>' +
-          '<div class="chips-row"><span class="pill pill-amber">' + esc(w.type) + '</span><span class="pill pill-slate">Tối thiểu ' + w.minWords + ' từ</span>' + (isDone ? '<span class="pill pill-green">✓ Đã hoàn thành ' + (st.at ? fmtDT(st.at) : '') + '</span>' : st.text ? '<span class="pill pill-amber">Có bản nháp</span>' : '') + '</div>' +
+          '<div class="chips-row"><span class="pill pill-amber">' + esc(w.type) + '</span><span class="pill pill-slate">Tối thiểu ' + w.minWords + ' từ</span>' + (isDone ? '<span class="pill pill-green">✓ Đã hoàn thành ' + (st.at ? fmtDT(st.at) : '') + '</span>' : st.text ? '<span class="pill pill-amber">Có bản nháp</span>' : '') + (typeof st.score === 'number' ? '<span class="pill ' + (st.score >= 80 ? 'pill-green' : st.score >= 60 ? 'pill-amber' : 'pill-rose') + '">🎯 Tự chấm: ' + st.score + '/100</span>' : '') + '</div>' +
           '<div class="write-prompt"><b>Đề bài:</b> ' + esc(w.prompt) + '</div>' +
         '</div>' +
         '<div class="card">' +
@@ -1901,6 +2459,10 @@
           '</div>' +
         '</div>' +
         '<div class="card">' +
+          '<div class="card-head"><div><h2 class="card-title">🔍 Chấm điểm &amp; góp ý tự động</h2><p class="muted">Phân tích theo 4 tiêu chí: Nội dung · Bố cục · Ngôn ngữ · Trình bày. Kết quả cập nhật ngay khi bạn viết.</p></div><span class="pill pill-xs pill-slate" id="wrScorePill">Chưa chấm</span></div>' +
+          '<div id="wrFeedback"></div>' +
+        '</div>' +
+        '<div class="card">' +
           '<div class="card-head"><div><h2 class="card-title">📄 Bài mẫu tham khảo</h2><p class="muted">Chỉ xem sau khi bạn đã tự viết xong nhé — học từ cấu trúc và cụm từ hay của bài mẫu.</p></div><button class="btn btn-soft btn-sm" id="wrSampleBtn" type="button">Xem bài mẫu</button></div>' +
           '<div id="wrSampleBody" hidden><pre class="sample-pre">' + esc(w.sample) + '</pre><button class="btn btn-soft btn-sm" id="wrSayBtn" type="button">🔊 Nghe bài mẫu</button></div>' +
         '</div>' +
@@ -1914,7 +2476,8 @@
       top: { title: 'Luyện viết', back: '#/comm?tab=write' }, active: 'more', html: html,
       bind: function (root) {
         const ta = $('#wrText', root), cnt = $('#wrCount', root), bar = $('#wrBar', root), saved = $('#wrSaved', root);
-        let timer = null;
+        const fb = $('#wrFeedback', root), sp = $('#wrScorePill', root);
+        let timer = null, lastAnalysis = null;
         const update = () => {
           const n = countWords(ta.value);
           cnt.textContent = n;
@@ -1922,14 +2485,32 @@
           bar.style.width = pct + '%';
           bar.className = 'bar-fill' + (pct >= 100 ? ' green' : pct >= 50 ? ' amber' : '');
         };
+        const renderCheck = () => {
+          const v = ta ? ta.value : '';
+          if (!fb) return null;
+          if (countWords(v) < 2) {
+            lastAnalysis = null;
+            fb.innerHTML = writeEmptyHTML();
+            if (sp) { sp.textContent = 'Chưa chấm'; sp.className = 'pill pill-xs pill-slate'; }
+            return null;
+          }
+          const a = analyzeWriting(v, w);
+          lastAnalysis = a;
+          fb.innerHTML = writingFeedbackHTML(a, w);
+          if (sp) { sp.textContent = a.total + '/100 · ' + a.band.label; sp.className = 'pill pill-xs ' + (a.total >= 80 ? 'pill-green' : a.total >= 60 ? 'pill-amber' : 'pill-rose'); }
+          return a;
+        };
+        renderCheck();
         if (ta) {
           ta.addEventListener('input', () => {
             update();
+            renderCheck();
             if (saved) saved.textContent = 'Đang lưu…';
             clearTimeout(timer);
             timer = setTimeout(() => {
               const cur = state.writing[id] || {};
-              state.writing[id] = { text: ta.value, at: new Date().toISOString(), done: !!cur.done, checks: cur.checks };
+              const a = lastAnalysis;
+              state.writing[id] = { text: ta.value, at: new Date().toISOString(), done: !!cur.done, score: a ? a.total : null, scores: a ? a.scores : null };
               save();
               if (saved) saved.textContent = 'Đã lưu nháp ✓';
             }, 450);
@@ -1939,7 +2520,8 @@
           clearTimeout(timer);
           if (!ta) return;
           const cur = state.writing[id] || {};
-          state.writing[id] = { text: ta.value, at: new Date().toISOString(), done: !!cur.done };
+          const a = lastAnalysis;
+          state.writing[id] = { text: ta.value, at: new Date().toISOString(), done: !!cur.done, score: a ? a.total : null, scores: a ? a.scores : null };
           save();
         };
         const doneBtn = $('#wrDoneBtn', root);
@@ -1948,22 +2530,23 @@
           if (!n) { toast('Hãy viết vài câu trước khi hoàn thành nhé.', 'err'); ta.focus(); return; }
           if (n < w.minWords * 0.6 && !window.confirm('Bài viết mới có ' + n + ' từ (mục tiêu tối thiểu ' + w.minWords + ' từ). Bạn vẫn muốn đánh dấu hoàn thành chứ? Hãy thử viết thêm vài câu để luyện tập tốt hơn nhé!')) return;
           clearTimeout(timer);
-          state.writing[id] = { text: ta.value, at: new Date().toISOString(), done: true };
+          const a = renderCheck() || lastAnalysis;
+          state.writing[id] = { text: ta.value, at: new Date().toISOString(), done: true, score: a ? a.total : null, scores: a ? a.scores : null };
           save();
-          toast('🎉 Đã lưu bài viết “' + w.title + '”!', 'ok');
-          if (n >= w.minWords) celebrate(false);
+          toast(a ? '🎉 Đã lưu bài viết! Điểm tự chấm: ' + a.total + '/100 — ' + a.band.label + '.' : '🎉 Đã lưu bài viết “' + w.title + '”!', 'ok');
+          if (n >= w.minWords && (!a || a.total >= 70)) celebrate(false);
           if (showTaskBar && !isTaskDone) markTask(taskDay, taskKey, { silent: true });
           renderRoute({ keepScroll: true });
         });
         const clr = $('#wrClearBtn', root);
         if (clr) clr.addEventListener('click', () => {
           if (!ta.value.trim() || !window.confirm('Xoá toàn bộ nội dung bài viết này?')) return;
-          ta.value = ''; update(); saveNow(); if (saved) saved.textContent = 'Đã lưu nháp ✓';
+          ta.value = ''; update(); renderCheck(); saveNow(); if (saved) saved.textContent = 'Đã lưu nháp ✓';
         });
         const sb = $('#wrSampleBtn', root), sbody = $('#wrSampleBody', root);
         if (sb) sb.addEventListener('click', () => { sbody.hidden = !sbody.hidden; sb.textContent = sbody.hidden ? 'Xem bài mẫu' : 'Ẩn bài mẫu'; });
         const sy = $('#wrSayBtn', root);
-        if (sy) sy.addEventListener('click', () => speakSeq([{ text: w.sample.replace(/\s+/g, ' '), pause: 200 }]));
+        if (sy) sy.addEventListener('click', () => { sy.classList.add('playing'); speakSeq([{ text: w.sample.replace(/\s+/g, ' '), pause: 200 }]).then(() => sy.classList.remove('playing'), () => sy.classList.remove('playing')); });
       }
     };
   }
@@ -2766,6 +3349,7 @@
     const seg = h.parts[0] || 'today';
     clearRunTimer();
     stopSpeaking();
+    try { ASR.abort(); } catch (e) { /* ignore */ }
     if (Rec.active || Rec.url) { try { Rec.cleanup(); } catch (e) { /* ignore */ } const ab = document.getElementById('recAudio'); if (ab) ab.removeAttribute('src'); }
     if (seg !== 'run') runner = null;
     let view;
@@ -2837,6 +3421,14 @@
   window.addEventListener('appinstalled', () => { deferredPrompt = null; toast('📲 Đã cài TOEIC 90! Hãy mở app từ màn hình chính nhé.', 'ok'); });
   window.addEventListener('offline', () => toast('📴 Bạn đang offline — app vẫn hoạt động bình thường.', ''));
   window.addEventListener('online', () => toast('🌐 Đã có kết nối Internet trở lại.', 'ok'));
+
+  /* Cầu nối kiểm thử tự động (chỉ đọc/gọi hàm chấm điểm — không ảnh hưởng người dùng) */
+  window.__TD = {
+    version: APP_VERSION,
+    scorePhrase: scorePhrase, scoreFree: scoreFree, alignWords: alignWords, analyzeWriting: analyzeWriting,
+    balancedOpts: balancedOpts, buildDay: buildDay, qFromP2: qFromP2, qFromP5: qFromP5, qFromP6: qFromP6, qFromP7: qFromP7,
+    qsFromListening: qsFromListening, questionByRef: questionByRef, getState: function () { return state; }
+  };
 
   function boot() {
     loadState();

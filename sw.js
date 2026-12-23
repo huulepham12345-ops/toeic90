@@ -1,5 +1,5 @@
 /* TOEIC 90 – Service Worker (offline-first PWA) */
-const CACHE = 'toeic90-v3';
+const CACHE = 'toeic90-v4';
 const FILES = [
   './',
   './index.html',

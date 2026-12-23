@@ -350,19 +350,24 @@ TD.quotes = [
 ];
 
 TD.resources = [
-  { cat: 'official', tag: 'Chính thức', title: 'ETS – TOEIC Listening & Reading Sample Tests', desc: 'Bộ đề mẫu chính thức của ETS (có file nghe và đáp án). Dùng cho các Chủ nhật thi thử.', url: 'https://www.ets.org/toeic/test-takers/toeic-listening-reading/sample-tests.html', how: 'Làm vào Chủ nhật các tuần 9–12; bấm giờ đủ 120 phút, không nghỉ giữa chừng.' },
+  { cat: 'official', tag: 'Chính thức', title: 'ETS – Tài liệu luyện thi TOEIC chính thức (L&R và S&W)', desc: 'Trang Prepare chính thức của ETS: câu hỏi mẫu, bài thi mẫu L&R (kèm PDF đề mẫu đầy đủ) và tài liệu S&W. Dùng cho các Chủ nhật thi thử.', url: 'https://www.ets.org/toeic/test-takers/prepare.html', how: 'Làm đề mẫu vào Chủ nhật các tuần 9–12; bấm giờ đủ 120 phút, không nghỉ giữa chừng. File PDF đề mẫu L&R: ets.org/pdfs/toeic/toeic-listening-reading-sample-test.pdf' },
+  { cat: 'official', tag: 'Chính thức', title: 'ETS – TOEIC Listening & Reading Sample Test (PDF)', desc: 'Đề mẫu L&R đầy đủ do ETS phát hành (PDF, có file nghe kèm theo trong trang Prepare).', url: 'https://www.ets.org/pdfs/toeic/toeic-listening-reading-sample-test.pdf', how: 'In hoặc mở trên máy tính bảng để làm bài thi thử đúng điều kiện phòng thi; ghi điểm L/R riêng để so với mốc 780–810+.' },
   { cat: 'official', tag: 'Chính thức', title: 'IIG Vietnam – Thông tin kỳ thi TOEIC', desc: 'Đơn vị tổ chức thi TOEIC tại Việt Nam: lịch thi, lệ phí, đăng ký và cấu trúc đề.', url: 'https://iigvietnam.com/', how: 'Đăng ký thi thật vào khoảng cuối tháng 3/2027 để có mục tiêu rõ ràng.' },
   { cat: 'official', tag: 'Chính thức', title: 'ETS TOEIC – Trang chuẩn bị thi', desc: 'Thông tin về bài thi, mẹo làm bài và tài nguyên luyện thi chính thức.', url: 'https://www.ets.org/toeic.html', how: 'Đọc phần "Test Takers" để nắm cấu trúc và thang điểm.' },
   { cat: 'listening', tag: 'Nghe', title: 'BBC Learning English – 6 Minute English', desc: 'Hội thoại 6 phút về đời sống, công việc, khoa học; có transcript và từ vựng.', url: 'https://www.bbc.co.uk/learningenglish/english/features/6-minute-english', how: 'Nghe trong lúc làm việc (micro-listening). Nghe 2 lần, lần 2 nhìn transcript và ghi 3 cụm từ hay.' },
   { cat: 'listening', tag: 'Nghe', title: 'VOA Learning English', desc: 'Tin tức và câu chuyện bằng tiếng Anh chậm, rõ, có transcript.', url: 'https://learningenglish.voanews.com/', how: 'Mỗi ngày 10–15 phút lúc nghỉ giữa giờ; chọn bài có audio để nghe kèm chữ.' },
   { cat: 'listening', tag: 'Nghe', title: 'TED Talks', desc: 'Bài nói ngắn về công việc, kỹ năng, công nghệ — luyện nghe giọng đa dạng.', url: 'https://www.ted.com/talks', how: 'Mỗi tuần 1 video 5–10 phút có phụ đề; ghi lại 5 từ/cụm từ mới.' },
+  { cat: 'listening', tag: 'Nghe', title: 'BBC Learning English – English at Work', desc: 'Series hội thoại công sở theo tình huống: họp, email, điện thoại, thương lượng — có video/audio và transcript. Rất sát mục tiêu giao tiếp công việc.', url: 'https://www.bbc.co.uk/learningenglish/english/features/english-at-work', how: 'Mỗi tối trước phần Luyện nói 5 phút: xem 1 đoạn, ghi 3 cụm từ rồi dùng chúng trong tình huống tương ứng của app.' },
+  { cat: 'listening', tag: 'Nghe', title: 'British Council LearnEnglish – Listening', desc: 'Bài nghe theo trình độ A1–C1 kèm transcript, bài tập và từ vựng (nguồn của Hội đồng Anh).', url: 'https://learnenglish.britishcouncil.org/free-resources/listening', how: 'Chọn level B1/B2 cho các ngày nghe thụ động; nghe 2 lần, lần 2 nhìn transcript và ghi lại cụm từ hay.' },
+  { cat: 'listening', tag: 'Nghe', title: 'ELLLO – English Listening Lesson Library Online', desc: 'Hơn 3.000 bài nghe miễn phí với nhiều giọng Anh–Mỹ–Úc–Canada, có transcript và câu hỏi kiểm tra.', url: 'https://www.elllo.org/', how: 'Luyện thêm giọng khác giọng Mỹ (nhất là Anh/Úc) để không bị bỡ ngỡ trong phòng thi thật.' },
+  { cat: 'listening', tag: 'Nghe', title: 'Breaking News English – Nghe tin ngắn theo cấp độ', desc: 'Tin tức thế giới viết lại ở nhiều cấp độ (dễ → khó) kèm audio, transcript và bài tập.', url: 'https://breakingnewsenglish.com/', how: 'Mỗi tuần 1 bài level 3–4 trong lúc nghỉ trưa; nghe 1 lần không nhìn chữ, sau đó đọc transcript để soát.' },
   { cat: 'listening', tag: 'Nghe', title: 'YouTube – TOEIC Listening Practice (Part 3 & 4)', desc: 'Video luyện nghe TOEIC Part 3/4 có câu hỏi và transcript.', url: 'https://www.youtube.com/results?search_query=TOEIC+listening+practice+part+3+4+with+answers', how: 'Dùng khi muốn luyện thêm Part 3/4; chọn video có transcript, làm câu hỏi trước khi xem lời giải.' },
   { cat: 'vocab', tag: 'Từ vựng', title: 'Anki – Ứng dụng flashcard lặp lại ngắt quãng', desc: 'Công cụ SRS miễn phí trên máy tính (và app trả phí trên điện thoại).', url: 'https://apps.ankiweb.net/', how: 'Nếu muốn học thêm ngoài app: tạo bộ thẻ 300 từ trong app TOEIC 90 và ôn 10 phút mỗi sáng.' },
   { cat: 'vocab', tag: 'Từ vựng', title: 'Quizlet – Flashcard & trò chơi từ vựng', desc: 'Tạo bộ thẻ, chơi Match/Test để nhớ từ nhanh.', url: 'https://quizlet.com/', how: 'Dùng cho các cụm từ khó nhớ; tự tạo bộ theo chủ đề tuần.' },
   { cat: 'dict', tag: 'Từ điển', title: 'Cambridge Dictionary', desc: 'Từ điển Anh–Việt/Anh–Anh có phát âm, ví dụ và định nghĩa rõ ràng.', url: 'https://dictionary.cambridge.org/', how: 'Tra nghĩa tiếng Anh trước, xem ví dụ, rồi mới xem nghĩa tiếng Việt. Nghe phát âm và nhắc lại.' },
   { cat: 'dict', tag: 'Phát âm', title: 'YouGlish', desc: 'Nghe người thật phát âm một từ/cụm từ trong vô số video YouTube.', url: 'https://youglish.com/', how: 'Khi không chắc cách đọc một từ trong bài nghe, tra YouGlish và nhắc lại 3 lần.' },
   { cat: 'grammar', tag: 'Ngữ pháp', title: 'Test-English – Grammar & Vocabulary', desc: 'Bài tập ngữ pháp theo trình độ, có giải thích đáp án.', url: 'https://test-english.com/grammar-points/', how: 'Khi sai một câu ngữ pháp trong app, tìm chủ đề tương ứng ở đây để luyện thêm 10 câu.' },
-  { cat: 'grammar', tag: 'Ngữ pháp', title: 'Exam English – TOEIC Practice', desc: 'Bài luyện TOEIC miễn phí theo từng phần.', url: 'https://www.examenglish.com/TOEIC/index.htm', how: 'Dùng cho các ngày muốn làm thêm Part 5/7 ngoài lộ trình.' },
+  { cat: 'grammar', tag: 'Ngữ pháp', title: 'Exam English – TOEIC Practice', desc: 'Bài luyện TOEIC miễn phí theo từng phần (Listening Part 1–4, Reading Part 5 & 7).', url: 'https://www.examenglish.com/TOEIC/index.php', how: 'Dùng cho các ngày muốn làm thêm Part 5/7 ngoài lộ trình.' },
   { cat: 'speaking', tag: 'Nói & Viết', title: 'Write & Improve (Cambridge)', desc: 'Viết email/đoạn văn tiếng Anh và nhận góp ý tự động.', url: 'https://writeandimprove.com/', how: 'Dùng cho các thử thách viết Chủ nhật; viết xong dán vào để kiểm tra lỗi ngữ pháp.' },
   { cat: 'speaking', tag: 'Nói', title: 'ELSA Speak – Luyện phát âm', desc: 'App luyện phát âm tiếng Anh có chấm điểm (bản miễn phí giới hạn).', url: 'https://elsaspeak.com/', how: 'Mỗi ngày 5 phút luyện các âm khó; ưu tiên từ vựng dùng trong công việc.' },
   { cat: 'books', tag: 'Sách', title: 'Sách nên có (tùy chọn)', desc: '1) ETS TOEIC Listening & Reading Test Prep Plus; 2) Hackers TOEIC Start Listening/Reading; 3) 600 Essential Words for the TOEIC; 4) English Grammar in Use (Murphy).', url: '', how: 'Không bắt buộc mua hết. Ưu tiên 1 bộ đề ETS chính thức + 1 sách từ vựng. App này đã bao gồm lộ trình và bài tập nền tảng.' }
@@ -381,7 +386,8 @@ TD.examTips = [
 
 TD.methods = [
   { icon: '🔁', title: 'Lặp lại ngắt quãng (Spaced Repetition)', desc: 'Ôn từ vựng đúng lúc sắp quên: sau 1 ngày, 3 ngày, 7 ngày, 14 ngày. App tự tính lịch ôn trong tab Từ vựng.', steps: ['Học 10 từ mới mỗi tối', 'Mở tab Từ vựng, ôn các từ "đến hạn"', 'Tự chấm: Quên / Khó / Được / Dễ'] },
-  { icon: '🎧', title: 'Shadowing – Nói đuổi theo audio', desc: 'Nghe 1 câu, tạm dừng và nhắc lại thật giống ngữ điệu, trọng âm. Vừa luyện nghe vừa luyện nói.', steps: ['Nghe cả bài 1 lần', 'Nghe từng câu, nhắc lại to', 'Ghi âm và so sánh với bản gốc', 'Mỗi ngày 5–10 phút là đủ'] },
+  { icon: '🎧', title: 'Shadowing – Nói đuổi theo audio', desc: 'Nghe 1 câu, tạm dừng và nhắc lại thật giống ngữ điệu, trọng âm. Vừa luyện nghe vừa luyện nói.', steps: ['Nghe cả bài 1 lần', 'Nghe từng câu, nhắc lại to', 'Bấm 🎤 Nói cạnh từng cụm từ để app chấm độ khớp (từ đúng màu xanh, từ sai màu đỏ)', 'Ghi âm và so sánh với bản gốc', 'Mỗi ngày 5–10 phút là đủ'] },
+  { icon: '🧪', title: 'Tự chấm nói & viết trong app (có kiểm chứng)', desc: 'App dùng nhận diện giọng nói của trình duyệt để chấm nói và bộ tiêu chí 4 mục để chấm viết — giống cách các app như ELSA, Cake hay Write & Improve phản hồi tức thì. Điểm chỉ là hướng dẫn luyện tập, không phải điểm thi thật.', steps: ['Nói từng cụm từ mẫu: xem từ nào bị nghe nhầm (đỏ) rồi nói lại chậm & rõ hơn', 'Nói tự do 45–60 giây theo đề: app chấm Trôi chảy (từ/phút) · Ý chính (từ khóa) · Thời lượng', 'Sửa lại chữ trong ô “Bản ghi lời bạn nói” nếu trình duyệt nghe nhầm rồi bấm Chấm điểm lại', 'Viết email/thông báo: xem 4 thanh Nội dung · Bố cục · Ngôn ngữ · Trình bày và sửa các gợi ý màu đỏ', 'Luôn nghe lại bản ghi âm của mình để tự đánh giá ngữ điệu — máy không chấm được âm sắc/trọng âm từng âm tiết'] },
   { icon: '✍️', title: 'Dictation – Nghe chép chính tả', desc: 'Nghe từng câu và viết lại. Phát hiện lỗi nối âm, trọng âm, từ dễ nghe nhầm (13/30, 15/50...).', steps: ['Nghe 1 câu 2 lần', 'Viết lại bằng tiếng Anh', 'Đối chiếu transcript', 'Ghi lại từ nghe sai vào sổ lỗi'] },
   { icon: '📓', title: 'Sổ lỗi (Error Log)', desc: 'Mỗi lỗi sai là một điểm cộng nếu bạn ghi lại và ôn đúng cách. Đây là cách nhanh nhất để tăng từ 670 lên 800+.', steps: ['Ghi câu hỏi + đáp án đúng + lý do sai', 'Gắn nhãn (word form, tense, Part 7...)', 'Mỗi Chủ nhật đọc lại toàn bộ lỗi tuần', 'Làm lại các câu hay sai'] },
   { icon: '⏱️', title: 'Pomodoro 25/5 cho buổi tối', desc: 'Buổi 80 phút = 3 hiệp 25 phút, nghỉ 5 phút giữa hiệp. Giữ não tỉnh táo, tránh lướt điện thoại.', steps: ['25 phút tập trung tuyệt đối', '5 phút đứng dậy, uống nước, không màn hình', 'Hết 3 hiệp thì kết thúc, đi ngủ'] },
@@ -389,3 +395,121 @@ TD.methods = [
   { icon: '🎯', title: 'Học theo 80/20 cho TOEIC', desc: 'Tập trung vào phần chiếm nhiều điểm và dễ tăng nhất: Part 3/4 (nghe hiểu), Part 5 (ngữ pháp từ vựng), Part 7 (đọc nhanh).', steps: ['Mỗi ngày đều có 1 phần nghe + 1 phần đọc', 'Chủ nhật đo lại bằng mini test', 'Dồn thời gian vào phần yếu nhất theo sổ lỗi'] },
   { icon: '😴', title: 'Ngủ đủ & giữ sức', desc: 'Não ghi nhớ từ vựng trong lúc ngủ. Học đến 23:20 rồi dừng, không thức quá 23:45.', steps: ['22:00 bắt đầu, 23:20 kết thúc', 'Không caffeine sau 20:00', 'Ngày quá mệt: chỉ cần 25 phút tối thiểu'] }
 ];
+
+/* --------------------------------------------------------------------------
+   Tiêu chí chấm nói tự do (theo tình huống) — dùng cho phần nhận diện giọng nói.
+   Mỗi keyTerm là 1 từ/cụm từ, hoặc 1 mảng các cách diễn đạt tương đương (chỉ cần đúng 1).
+   minSec: thời lượng tối thiểu nên nói (giây).
+   -------------------------------------------------------------------------- */
+TD.speakRubrics = {
+  1: { minSec: 45, keyTerms: [['good morning', 'hi', 'hello', 'morning'], ['weekend', 'holiday'], ['how was', 'how are you', 'did you have'], ['great', 'good', 'nice', 'fun', 'relaxing', 'fine'], ['family', 'friends', 'movie', 'home', 'travel', 'restaurant', 'relax'], ['see you', 'have a great day', 'take care', 'goodbye', 'later']] },
+  2: { minSec: 60, keyTerms: [['hello', 'hi', 'good morning'], ['my name', 'i am'], ['work', 'engineer', 'company', 'department', 'position'], ['responsible', 'responsibility', 'project', 'manage', 'quality'], ['learning english', 'toeic', 'english', 'goal', 'communicate'], ['foreign partners', 'higher', 'improve', 'future']] },
+  3: { minSec: 45, keyTerms: [['hi', 'hello', 'tom'], ['could you', 'would you', 'do you have a minute', 'i was wondering', 'can you'], ['check', 'look at', 'review'], ['figures', 'report', 'numbers', 'data'], ['meeting', 'three', '3', 'afternoon'], ['thanks', 'thank you', 'appreciate', 'great help'], ['mistake', 'make sure', 'before']] },
+  4: { minSec: 45, keyTerms: [['sorry', 'apologize'], ['wrong version', 'old file', 'mistake', 'confusion', 'old version'], ['report', 'file', 'attached'], ['send', 'resend'], ['right away', 'within ten minutes', 'today', '4', 'four', 'by 4', 'before 4'], ['thank you', 'appreciate', 'patience']] },
+  5: { minSec: 45, keyTerms: [['sorry', 'excuse me'], ['say that again', 'repeat', 'catch that', 'again'], ['slowly', 'slower', 'more slowly'], ['spell'], ['confirm', 'just to confirm', 'so the'], ['email', 'address', 'linh', 'brightwave']] },
+  6: { minSec: 60, keyTerms: [['opinion', 'point', 'agree', 'i think'], ['advertising', 'ad budget', 'budget', 'campaign'], ['however', 'but', 'although'], ['consider', 'limited', 'cost', 'quarter'], ['smaller', 'start', 'maybe', 'suggest', 'propose', 'instead'], ['what do you think', 'results', 'measure']] },
+  7: { minSec: 60, keyTerms: [['just to make sure', 'clarify', 'confirm', 'mean'], ['slides', 'slide'], ['wednesday', 'deadline'], ['how many', 'ten', '10', 'number'], ['who', 'review', 'approve'], ['summary', 'email', 'send']] },
+  8: { minSec: 45, keyTerms: [['hello', 'this is', 'huy'], ['calling', 'call'], ['confirm', 'appointment'], ['tomorrow', 'two', '2', 'afternoon'], ['call me back', 'call back', 'phone', '555', 'number'], ['thank you', 'have a nice day', 'before five', '5']] },
+  9: { minSec: 60, keyTerms: [['dear', 'hello'], ['confirm', 'order', '5072'], ['standing desks', 'ten', '10', 'desks'], ['delivery', 'deliver', 'expected'], ['end of this month', 'before', 'friday', 'reply'], ['thank you', 'regards', 'appreciate']] },
+  10: { minSec: 45, keyTerms: [['another appointment', 'busy', "can't", 'cannot', 'afraid'], ['friday', 'reschedule', 'move'], ['nine', 'two', '9:30', '2', 'morning', 'afternoon'], ['works for me', 'works for you', 'great', 'sounds good'], ['calendar', 'invitation', 'send'], ['thank you', 'thanks']] },
+  11: { minSec: 60, keyTerms: [['good morning', 'hello', 'everyone'], ['today', 'like to', 'share', 'talk'], ['first', 'second'], ['learned', 'learn', 'words', 'vocabulary'], ['listening', 'reading'], ['however', 'but', 'difficult', 'weakest', 'challenge'], ['next month', 'plan', 'practice', 'mock', 'improve', 'spend'], ['thank you', 'questions', 'sum up', 'conclusion']] },
+  12: { minSec: 60, keyTerms: [['morning', 'hello', 'hi', 'update'], ['completed', 'complete', '80', 'percent'], ['sales', 'rose', 'increased', '12', 'percent'], ['behind schedule', 'delay', 'supplier', 'design'], ['finish', 'friday', 'expect', 'plan'], ['questions', 'thank you']] },
+  13: { minSec: 60, keyTerms: [['fifty', '50', 'price', 'unit', 'higher than our budget'], ['quality', 'appreciate', 'thank'], ['large quantity', 'larger quantity', 'two hundred', '200', 'hundred', 'instead of'], ['discount', 'offer', 'reduce'], ['meet halfway', 'forty five', '45', 'reasonable', 'sounds'], ['put it in writing', 'confirm', 'email']] },
+  14: { minSec: 60, keyTerms: [['hello', 'this is', 'huy'], ['laptop', 'ordered', 'store', 'last week'], ['scratches', 'scratched', 'damaged', 'screen', 'photos'], ['replacement', 'replace', 'new laptop', 'exchange'], ['pickup', 'send', 'within three business days', 'as soon as possible'], ['thank you', 'appreciate']] },
+  15: { minSec: 60, keyTerms: [['good morning', 'hello', 'everyone', 'hi'], ['hear me', 'can you hear'], ['agenda', 'today', 'points'], ['timeline', 'project'], ['budget', 'quarter'], ['share my screen', 'share'], ['anna', 'start', 'would you like', 'update']] },
+  16: { minSec: 60, keyTerms: [['excuse me', 'where', 'could you'], ['baggage claim', 'baggage', 'luggage', 'flight 482', '482'], ['currency exchange', 'exchange', 'money'], ['taxi', 'how long', 'get to'], ['grand palace hotel', 'hotel', 'city center'], ['thank you', 'much']] },
+  17: { minSec: 60, keyTerms: [['table for two', 'table'], ['menu'], ['grilled chicken', 'chicken', 'pasta', 'vegetarian', 'order', 'have the'], ['nuts', 'meat', 'contain', 'vegetarian'], ['bill', 'check'], ['card', 'pay', 'cash']] },
+  18: { minSec: 45, keyTerms: [['how much', 'price', 'cost'], ['blue shirt', 'shirt'], ['medium', 'size', 'larger', 'smaller'], ['try this on', 'try on'], ['sale', 'discount'], ['credit card', 'card', 'pay'], ['refund', 'return', "doesn't fit", 'fit'], ['thank you']] },
+  19: { minSec: 60, keyTerms: [['thank you', 'opportunity', 'having me'], ['five years', 'years', 'experience'], ['logistics', 'manufacturing', 'company'], ['responsibility', 'coordinating', 'shipments', 'suppliers'], ['strength', 'pressure', 'solve', 'solving'], ['example', 'supplier', 'delayed', 'new carrier', 'reduced'], ['role', 'grow', 'develop', 'management']] },
+  20: { minSec: 60, keyTerms: [['goal', 'score', 'over 800', '800', 'toeic'], ['march', 'end of march'], ['plan', 'study', 'eighty', 'minutes', 'evening'], ['listen', 'breaks', 'work'], ['communication', 'speak', 'foreign partners'], ['practice', 'every day', 'believe', 'achieve']] },
+  21: { minSec: 60, keyTerms: [['this is', 'huy', 'accounting', 'hi'], ['computer', 'network', 'connect', 'connection'], ['this morning', 'since'], ['error', 'message', 'network not found'], ['restart', 'restarted', 'tried'], ['look at', 'fix', 'support', 'time'], ['details', 'let me know', 'thank you']] },
+  22: { minSec: 60, keyTerms: [['excuse me', 'could you tell me', 'how'], ['grand palace hotel', 'hotel', 'nearest', 'subway'], ['go straight', 'straight', 'turn left', 'turn right', 'blocks'], ['traffic light', 'right', 'left', 'next to', 'across'], ['walking distance', 'walk', 'ten minutes', 'minutes'], ['thank you', 'much', 'help']] },
+  23: { minSec: 45, keyTerms: [['good morning', 'hello', 'mr', 'manager'], ['afraid', "won't be able", "can't", 'not able'], ['not feeling well', 'sick', 'cold', 'ill'], ['doctor', 'note', 'appointment'], ['asked anna', 'anna', 'handle', 'emails', 'messages', 'afternoon'], ['sorry', 'inconvenience', 'thank you']] },
+  24: { minSec: 45, keyTerms: [['thank you', 'thanks', 'time'], ['great talking', 'summarize', 'sum up'], ['send', 'updated quotation', 'email', 'this afternoon'], ['touch base', 'next week', 'contact', 'confirm'], ['feel free', 'questions', 'contact me'], ['take care', 'wonderful', 'have a']] }
+};
+
+/* --------------------------------------------------------------------------
+   Tiêu chí chấm viết tự động (theo bài). Mỗi check: { label, any: [regex...] }
+   Chỉ cần khớp 1 regex trong `any` (không phân biệt hoa thường).
+   -------------------------------------------------------------------------- */
+TD.writeRubrics = {
+  1: { checks: [
+    { label: 'Nêu ngày & giờ: thứ Năm lúc 10 giờ sáng', any: ['thursday[^.\\n]{0,30}10', '10[^.\\n]{0,30}thursday', '10\\s*a\\.?m\\.?'] },
+    { label: 'Nêu địa điểm: phòng họp 2A', any: ['\\b2a\\b', 'room\\s*2a'] },
+    { label: 'Đề nghị mang theo báo cáo tháng', any: ['report'] },
+    { label: 'Nêu mục đích xác nhận cuộc họp', any: ['confirm'] }
+  ] },
+  2: { checks: [
+    { label: 'Đề cập 50 ghế văn phòng', any: ['\\b50\\b', 'fifty'] },
+    { label: 'Nói rõ sản phẩm là ghế văn phòng (office chairs)', any: ['chairs?'] },
+    { label: 'Hỏi giá / đề nghị báo giá', any: ['price', 'quotation', 'quote', 'cost'] },
+    { label: 'Hỏi thời gian giao hàng', any: ['delivery'] },
+    { label: 'Đề nghị phản hồi trước thứ Sáu', any: ['friday'] }
+  ] },
+  3: { checks: [
+    { label: 'Xin lỗi vì giao hàng trễ', any: ['apolog', '\\bsorry\\b'] },
+    { label: 'Nêu rõ giao trễ 3 ngày', any: ['three days', '3 days'] },
+    { label: 'Giải thích do nhà vận chuyển gặp sự cố', any: ['shipping partner', 'shipping company', 'carrier', 'shipping', 'transporter', 'delivery partner', 'courier'] },
+    { label: 'Đưa giải pháp / ngày giao mới', any: ['friday', 'remaining items', 'arrive', 'deliver'] },
+    { label: 'Giảm 10% cho đơn tiếp theo', any: ['10\\s*(percent|%)', 'ten percent'] }
+  ] },
+  4: { checks: [
+    { label: 'Nêu mục đích: giới thiệu sản phẩm mới', any: ['new product', 'new line', 'new model', 'new collection'] },
+    { label: 'Lựa chọn 1: thứ Ba lúc 2 giờ chiều', any: ['tuesday[^.\\n]{0,25}2', '2[^.\\n]{0,15}tuesday'] },
+    { label: 'Lựa chọn 2: thứ Tư lúc 10 giờ sáng', any: ['wednesday[^.\\n]{0,25}10', '10[^.\\n]{0,15}wednesday'] },
+    { label: 'Đề nghị khách xác nhận lịch', any: ['confirm', 'let me know which time', 'works best', 'available'] }
+  ] },
+  5: { checks: [
+    { label: 'Cảm ơn buổi phỏng vấn', any: ['thank'] },
+    { label: 'Đề cập vị trí / công ty', any: ['position', 'role', 'marketing assistant', 'team', 'company'] },
+    { label: 'Nhắc lại điểm mạnh phù hợp', any: ['experience', 'strength', 'skill', 'confident', 'social media', 'ability'] },
+    { label: 'Bày tỏ mong muốn được làm việc / đóng góp', any: ['look forward', 'interest in the role', 'would love', 'excited', 'contribute', 'join'] }
+  ] },
+  6: { checks: [
+    { label: 'Chủ đề: đào tạo an toàn lao động', any: ['safety', 'training'] },
+    { label: 'Thời gian: thứ Sáu lúc 2 giờ chiều', any: ['friday[^.\\n]{0,25}2', '2\\s*p\\.?m\\.?'] },
+    { label: 'Địa điểm: hội trường (main hall)', any: ['main hall', 'auditorium', 'main room'] },
+    { label: 'Yêu cầu bắt buộc tham dự', any: ['required', 'must attend', 'mandatory', 'all employees'] },
+    { label: 'Mang theo thẻ nhân viên', any: ['id card', 'employee id', 'identification', 'id badge'] }
+  ] },
+  7: { checks: [
+    { label: 'Đã hoàn thành 80% công việc', any: ['\\b80\\b'] },
+    { label: 'Doanh số tăng 12%', any: ['12\\s*(percent|%)', 'twelve percent'] },
+    { label: 'Phần thiết kế chậm tiến độ', any: ['design'] },
+    { label: 'Nguyên nhân: nhà cung cấp giao trễ', any: ['supplier', 'vendor'] },
+    { label: 'Dự kiến hoàn thành trước thứ Sáu', any: ['friday'] }
+  ] },
+  8: { checks: [
+    { label: 'Lịch cũ: thứ Năm lúc 3 giờ chiều', any: ['thursday'] },
+    { label: 'Lịch mới: thứ Sáu lúc 10 giờ sáng', any: ['friday'] },
+    { label: 'Nêu lý do cá nhân', any: ['personal'] },
+    { label: 'Xin lỗi vì thay đổi', any: ['sorry', 'apolog'] },
+    { label: 'Nhờ khách xác nhận lại', any: ['confirm', 'let me know', 'works for you'] }
+  ] },
+  9: { checks: [
+    { label: 'Xin lỗi & ghi nhận sản phẩm bị lỗi', any: ['sorry', 'apolog'] },
+    { label: 'Đổi hàng miễn phí trong 3 ngày làm việc', any: ['three business days', '3 business days'] },
+    { label: 'Đề cập hàng thay thế', any: ['replacement', 'replace'] },
+    { label: 'Hướng dẫn gửi lại hàng lỗi', any: ['return label', 'prepaid', 'send back', 'return the', 'ship back', 'return it', 'return your'] }
+  ] },
+  10: { checks: [
+    { label: 'Đề nghị giảm 8%', any: ['8\\s*(percent|%)', 'eight percent'] },
+    { label: 'Tăng đơn hàng lên 200 sản phẩm', any: ['\\b200\\b'] },
+    { label: 'Nêu lợi ích hợp tác lâu dài', any: ['long[- ]term', 'future', 'partnership', 'cooperation'] },
+    { label: 'Hạn phản hồi trước thứ Tư', any: ['wednesday'] },
+    { label: 'Cảm ơn báo giá / chất lượng sản phẩm', any: ['quotation', 'quality', 'thank'] }
+  ] },
+  11: { checks: [
+    { label: 'Nêu mã đơn hàng 5072', any: ['5072'] },
+    { label: 'Xác nhận 10 bàn đứng (standing desks)', any: ['standing desks', 'ten desks', '10 desks'] },
+    { label: 'Hỏi / xác nhận ngày giao dự kiến', any: ['delivery date', 'expected delivery', 'delivery'] },
+    { label: 'Đề nghị giao trước cuối tháng', any: ['end of (this )?month', 'before the end'] }
+  ] },
+  12: { checks: [
+    { label: 'Mục đích: buổi chia sẻ kinh nghiệm học TOEIC', any: ['toeic', 'sharing session'] },
+    { label: 'Thời gian: thứ Sáu lúc 5 giờ chiều', any: ['friday[^.\\n]{0,25}5', '5\\s*p\\.?m\\.?'] },
+    { label: 'Địa điểm: phòng họp lớn', any: ['main meeting room', 'main hall', 'large meeting room', 'meeting room'] },
+    { label: 'Thông tin thêm: trà bánh nhẹ', any: ['refreshment', 'snack', 'drink', 'tea', 'coffee'] },
+    { label: 'Nhờ xác nhận tham dự trước thứ Năm', any: ['confirm[^.\\n]{0,50}thursday', 'thursday[^.\\n]{0,50}confirm'] }
+  ] }
+};

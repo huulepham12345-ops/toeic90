@@ -90,7 +90,7 @@ TD.vocabSets = [
     ['extension', 'sự gia hạn', 'She asked for an extension on the deadline.'],
     ['priority', 'sự ưu tiên', 'Customer safety is our top priority.'],
     ['urgent', 'khẩn cấp', 'This is an urgent matter that needs immediate attention.'],
-    ['postpone', 'hoãn lại', 'They decided to postpone the event until next month.'],
+    ['overdue', 'quá hạn', 'The payment is overdue by ten days.'],
     ['cancel', 'hủy bỏ', 'The flight was canceled because of the storm.'],
     ['on time', 'đúng giờ', 'The train arrived right on time.'],
     ['ahead of schedule', 'trước tiến độ', 'The bridge was completed ahead of schedule.'],
@@ -104,7 +104,7 @@ TD.vocabSets = [
     ['expense', 'chi phí', 'Travel expenses will be reimbursed.'],
     ['revenue', 'doanh thu', 'Annual revenue rose by 12 percent.'],
     ['profit', 'lợi nhuận', 'The company reported a record profit.'],
-    ['refund', 'hoàn tiền', 'The refund will appear on your statement in five days.'],
+    ['fee', 'phí, lệ phí', 'The bank charges a small fee for each transfer.'],
     ['transaction', 'giao dịch', 'Keep a record of every transaction.'],
     ['balance', 'số dư', 'Please check your account balance online.'],
     ['purchase', 'mua hàng', 'Proof of purchase is required for a refund.']
@@ -130,7 +130,7 @@ TD.vocabSets = [
     ['hazard', 'mối nguy hiểm', 'Report any safety hazard to your supervisor immediately.'],
     ['procedure', 'quy trình', 'Please follow the standard operating procedure.'],
     ['quality', 'chất lượng', 'The quality of our products is our main advantage.'],
-    ['equipment', 'thiết bị', 'The production equipment will be replaced next year.'],
+    ['defect', 'lỗi sản phẩm, khuyết điểm', 'Inspectors found a minor defect in the finished product.'],
     ['supervisor', 'người giám sát', 'Ask your supervisor if you are unsure.']
   ]},
   { topic: 'Công nghệ & mạng', words: [
@@ -138,7 +138,7 @@ TD.vocabSets = [
     ['hardware', 'phần cứng', 'The hardware needs to be replaced every five years.'],
     ['network', 'mạng lưới', 'The office network will be down from 6 to 8 p.m.'],
     ['update', 'cập nhật', 'Install the latest update to fix the problem.'],
-    ['install', 'cài đặt', 'You can install the app on your phone for free.'],
+    ['browser', 'trình duyệt', 'Open the link in your browser to reset your password.'],
     ['password', 'mật khẩu', 'Choose a strong password and change it regularly.'],
     ['database', 'cơ sở dữ liệu', 'Customer information is stored in a secure database.'],
     ['device', 'thiết bị', 'This device can connect to the Internet wirelessly.'],
@@ -213,9 +213,9 @@ TD.vocabSets = [
     ['server', 'nhân viên phục vụ', 'The server recommended the grilled salmon.'],
     ['tip', 'tiền boa', 'It is customary to leave a tip for good service.'],
     ['dietary', 'liên quan đến chế độ ăn', 'Please inform us of any dietary restrictions.'],
-    ['reservation', 'sự đặt chỗ', 'We have a reservation for eight o\'clock.'],
-    ['menu', 'thực đơn', 'The chef created a new seasonal menu.'],
-    ['bill', 'hóa đơn', 'The bill was more than we expected.']
+    ['appetizer', 'món khai vị', 'We ordered a salad as an appetizer before the main course.'],
+    ['cuisine', 'ẩm thực', 'The hotel restaurant serves traditional Vietnamese cuisine.'],
+    ['dine', 'dùng bữa', 'Guests can dine on the rooftop terrace until 11 p.m.']
   ]},
   { topic: 'Xây dựng & cơ sở vật chất', words: [
     ['construction', 'xây dựng', 'The construction of the new library will begin in June.'],
@@ -225,7 +225,7 @@ TD.vocabSets = [
     ['permit', 'giấy phép', 'You need a permit to build a fence.'],
     ['site', 'địa điểm, công trường', 'All visitors must wear helmets on the construction site.'],
     ['upgrade', 'nâng cấp', 'The airport plans to upgrade its security system.'],
-    ['inspection', 'kiểm tra', 'The building passed its safety inspection.'],
+    ['plumbing', 'hệ thống ống nước', 'The plumber checked the building\'s plumbing before the renovation.'],
     ['foundation', 'nền móng, nền tảng', 'The workers poured concrete for the foundation of the new building.'],
     ['blueprint', 'bản thiết kế', 'The architect showed us the blueprint for the building.']
   ]},
@@ -234,23 +234,23 @@ TD.vocabSets = [
     ['insurance', 'bảo hiểm', 'Travel insurance covers medical emergencies.'],
     ['prescription', 'đơn thuốc', 'You need a prescription for this medicine.'],
     ['clinic', 'phòng khám', 'The clinic is open from Monday to Saturday.'],
-    ['appointment', 'cuộc hẹn', 'I made an appointment with the doctor for Tuesday.'],
+    ['checkup', 'cuộc khám sức khỏe tổng quát', 'Employees receive a free annual health checkup.'],
     ['leave', 'kỳ nghỉ phép', 'She is on maternity leave until June.'],
     ['wellness', 'sự khỏe mạnh, an lành', 'The company launched a wellness program for staff.'],
     ['coverage', 'phạm vi bảo hiểm', 'Please check your insurance coverage before treatment.'],
     ['treatment', 'điều trị', 'The new treatment has helped many patients.'],
-    ['benefit', 'quyền lợi', 'Flexible hours are a benefit of working here.']
+    ['allowance', 'khoản trợ cấp', 'The company offers a monthly travel allowance to field staff.']
   ]},
   { topic: 'Sự kiện & hội nghị', words: [
     ['conference', 'hội nghị', 'The international conference will take place in Berlin.'],
     ['exhibition', 'triển lãm', 'The trade exhibition attracted thousands of visitors.'],
     ['booth', 'gian hàng', 'Visit our booth at the exhibition for a free demo.'],
     ['keynote', 'bài phát biểu chính', 'The keynote speaker is a famous economist.'],
-    ['attendee', 'người tham dự', 'Attendees should wear their name badges at all times.'],
-    ['venue', 'địa điểm', 'The venue is easily accessible by public transport.'],
+    ['organizer', 'nhà tổ chức', 'The organizers asked all guests to register online.'],
+    ['badge', 'thẻ tên', 'All guests must wear a name badge at the conference.'],
     ['sponsor', 'nhà tài trợ', 'The event is sponsored by several local companies.'],
     ['registration', 'sự đăng ký', 'Online registration closes on May 1.'],
-    ['session', 'phiên họp', 'The afternoon session will focus on technology.'],
+    ['speaker', 'diễn giả', 'The keynote speaker shared insights on digital marketing.'],
     ['networking', 'giao lưu, kết nối', 'The conference ended with a networking session for young entrepreneurs.']
   ]},
   { topic: 'Thư từ công việc', words: [
@@ -258,15 +258,15 @@ TD.vocabSets = [
     ['attach', 'đính kèm', 'I have attached the report to this email.'],
     ['recipient', 'người nhận', 'Please check the recipient\'s email address carefully.'],
     ['subject', 'tiêu đề', 'Write a clear subject line in your email.'],
-    ['inquiry', 'yêu cầu thông tin', 'We received an inquiry about the new product.'],
+    ['attachment', 'tệp đính kèm', 'Please check the attachment for the full quotation.'],
     ['reply', 'trả lời', 'I look forward to your reply.'],
     ['forward', 'chuyển tiếp', 'Could you forward this message to the sales team?'],
     ['enclose', 'gửi kèm', 'Please find the brochure enclosed with this letter.'],
     ['request', 'yêu cầu', 'We have received your request for a refund.'],
-    ['confirm', 'xác nhận', 'Please confirm that you received the package.']
+    ['signature', 'chữ ký', 'Please add your signature at the bottom of the form.']
   ]},
   { topic: 'Giáo dục & khóa học', words: [
-    ['course', 'khóa học', 'She is taking an online course in business English.'],
+    ['semester', 'học kỳ', 'The new semester begins in September.'],
     ['curriculum', 'chương trình học', 'The curriculum includes both theory and practice.'],
     ['lecture', 'bài giảng', 'The lecture on economics was very interesting.'],
     ['assignment', 'bài tập được giao', 'The assignment is due next Wednesday.'],
@@ -326,12 +326,12 @@ TD.vocabSets = [
     ['carry out', 'thực hiện', 'The researchers carried out a series of tests.']
   ]},
   { topic: 'Từ đồng nghĩa & paraphrase', words: [
-    ['purchase', 'mua (trang trọng)', 'Tickets can be purchased at the box office.'],
-    ['require', 'cần, yêu cầu', 'All applicants are required to bring ID.'],
+    ['procure', 'mua sắm, kiếm được', 'The company procures office supplies from local vendors.'],
+    ['call for', 'đòi hỏi, cần', 'The new position calls for strong leadership skills.'],
     ['assist', 'hỗ trợ', 'Staff are available to assist you at any time.'],
-    ['obtain', 'có được', 'You can obtain a copy of the form online.'],
-    ['demonstrate', 'cho thấy', 'The study demonstrates a clear link between the two.'],
-    ['approximately', 'khoảng', 'The repair will cost approximately $200.'],
+    ['acquire', 'đạt được, có được', 'She acquired valuable experience during her internship.'],
+    ['indicate', 'cho thấy, chỉ ra', 'The survey results indicate a growing demand for online courses.'],
+    ['roughly', 'khoảng chừng', 'The project will take roughly three months to complete.'],
     ['numerous', 'nhiều', 'Numerous customers complained about the delay.'],
     ['initiate', 'bắt đầu', 'The company initiated a new training program.'],
     ['terminate', 'chấm dứt', 'The contract was terminated by mutual agreement.'],
@@ -339,7 +339,7 @@ TD.vocabSets = [
   ]},
   { topic: 'Phỏng vấn & nghề nghiệp', words: [
     ['career', 'sự nghiệp', 'She has had a successful career in finance.'],
-    ['promotion', 'sự thăng chức', 'He received a promotion after two years.'],
+    ['internship', 'kỳ thực tập', 'She completed a six-month internship at a marketing agency.'],
     ['strength', 'điểm mạnh', 'My greatest strength is problem-solving.'],
     ['weakness', 'điểm yếu', 'I am working on my weakness in public speaking.'],
     ['achievement', 'thành tựu', 'Winning the award was a major achievement.'],
@@ -347,18 +347,18 @@ TD.vocabSets = [
     ['opportunity', 'cơ hội', 'This job offers a great opportunity to grow.'],
     ['salary', 'mức lương', 'The salary is negotiable depending on experience.'],
     ['apply', 'ứng tuyển', 'I applied for a position at a multinational company.'],
-    ['skill', 'kỹ năng', 'Time management is a valuable skill at work.']
+    ['cover letter', 'thư xin việc', 'Please send your resume and cover letter to the HR department.']
   ]},
   { topic: 'Giao tiếp thực tế hằng ngày', words: [
     ['greet', 'chào hỏi', 'She greeted the clients with a warm smile.'],
     ['introduce', 'giới thiệu', 'Let me introduce you to my colleague, Anna.'],
     ['apologize', 'xin lỗi', 'I apologize for the delay in replying.'],
-    ['request', 'đề nghị', 'Could I make a small request?'],
+    ['invite', 'mời', 'Let\'s invite the client to our office for a demo.'],
     ['clarify', 'làm rõ', 'Could you clarify what you mean by that?'],
     ['suggest', 'đề xuất', 'I suggest we meet again next week.'],
     ['agree', 'đồng ý', 'I completely agree with your point.'],
     ['explain', 'giải thích', 'Could you explain how the system works?'],
-    ['confirm', 'xác nhận', 'Just to confirm, the meeting is at 10 a.m.'],
+    ['remind', 'nhắc nhở', 'Could you remind me to send the report before Friday?'],
     ['appreciate', 'cảm kích', 'I really appreciate your help with this.']
   ]}
 ];
